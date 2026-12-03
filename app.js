@@ -8,7 +8,7 @@ document.addEventListener("DOMContentLoaded", () => {
   checkLocalProfile();
 });
 
-function setupDashboardView(id, name, username, role = "Member") {
+function setupDashboardView(id, name, username, role) {
   const authCard = document.getElementById("auth-card");
   const dashView = document.getElementById("dashboard-view");
   
