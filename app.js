@@ -1030,7 +1030,8 @@ async function loadCommunityPosts() {
   feed.innerHTML = "<p style='text-align: center; color: var(--text-muted); font-size: 0.9rem;'>Loading community posts...</p>";
 
   try {
-    const response = await fetch(`${GOOGLE_APPS_SCRIPT_URL}?action=getCommunityPosts`);
+    // 1. CHANGED TO GOOGLE_API_URL
+    const response = await fetch(`${GOOGLE_API_URL}?action=getCommunityPosts`);
     const result = await response.json();
 
     if (!result.success || !result.posts || result.posts.length === 0) {
@@ -1100,7 +1101,8 @@ if (communityForm) {
         message: messageText
       };
 
-      const response = await fetch(GOOGLE_APPS_SCRIPT_URL, {
+      // 2. CHANGED TO GOOGLE_API_URL
+      const response = await fetch(GOOGLE_API_URL, {
         method: "POST",
         headers: { "Content-Type": "text/plain;charset=utf-8" },
         body: JSON.stringify(payload)
@@ -1135,7 +1137,8 @@ async function handleLikePost(postId, btnElem) {
   }
 
   try {
-    await fetch(GOOGLE_APPS_SCRIPT_URL, {
+    // 3. CHANGED TO GOOGLE_API_URL
+    await fetch(GOOGLE_API_URL, {
       method: "POST",
       headers: { "Content-Type": "text/plain;charset=utf-8" },
       body: JSON.stringify({ action: "likePost", postId: postId })
@@ -1150,7 +1153,8 @@ async function handleReportPost(postId, btnElem) {
   if (btnElem) btnElem.disabled = true;
 
   try {
-    const response = await fetch(GOOGLE_APPS_SCRIPT_URL, {
+    // 4. CHANGED TO GOOGLE_API_URL
+    const response = await fetch(GOOGLE_API_URL, {
       method: "POST",
       headers: { "Content-Type": "text/plain;charset=utf-8" },
       body: JSON.stringify({ action: "reportPost", postId: postId })
