@@ -26,12 +26,10 @@ function checkLocalProfile() {
   const currentName = localStorage.getItem("iron_pulse_name");
   const currentUsername = localStorage.getItem("iron_pulse_username");
   const currentRole = localStorage.getItem("iron_pulse_role") || "Member";
-  localStorage.setItem("iron_pulse_role", userRole);
 
   if (currentId && currentName && currentUsername) {
     setupDashboardView(currentId, currentName, currentUsername, currentRole);
-    // 🍏 To your modern automated function call (or delete it if you want it to trigger by button click only):
-loadNutritionPlan();
+    loadNutritionPlan();
   }
 }
 
