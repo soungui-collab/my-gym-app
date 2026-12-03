@@ -745,7 +745,6 @@ function secureLogout() {
   localStorage.removeItem("iron_pulse_id");
   localStorage.removeItem("iron_pulse_name");
   localStorage.removeItem("iron_pulse_username");
-  localStorage.removeItem("iron_pulse_role");
   window.location.reload();
 }
 
