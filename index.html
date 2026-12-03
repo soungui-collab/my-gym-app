@@ -396,7 +396,11 @@
           <span class="status-badge"><span class="status-dot"></span>Verified</span>
         </div>
       </div>
-
+<!-- Coach-Only Indicator Banner -->
+<div id="coach-banner" style="display: none; background-color: #1f2833; border: 1px solid #45f3ff; border-radius: 10px; padding: 12px 16px; margin-top: 15px; justify-content: space-between; align-items: center;">
+  <span style="color: #45f3ff; font-weight: 700; font-size: 0.9rem;">⚡ COACH MODE ACTIVE</span>
+  <span style="color: var(--text-muted); font-size: 0.8rem;">Full member messaging enabled</span>
+</div>
 <!-- =========================================================================
      A. CLEANED UNIFIED DASHBOARD ACTION BUTTONS
      ========================================================================= -->
@@ -404,8 +408,11 @@
   <button id="open-workout-btn" class="action-btn" onclick="openWorkoutModal()">📋 View Workout Routine</button>
   <button id="open-assessment-btn" class="action-btn" onclick="openAssessmentModal()">📊 View Fitness Assessment</button>
   <button id="open-nutrition-btn" class="action-btn" onclick="openNutritionModal()">🍏 View Nutrition Blueprint</button>
-     <button id="enable-notifications-btn" onclick="requestNotificationPermission()" style="width: auto; margin: 4px auto 0 auto; padding: 8px 16px; background-color: #1f2833; border: 1px solid #45f3ff33; color: var(--text-muted); border-radius: 20px; font-size: 0.8rem; font-weight: 600; cursor: pointer;">🔔 Enable Class Reminders</button>
 <button id="open-community-btn" class="action-btn" onclick="openCommunityModal()">💬 Community Board</button>
+  <button id="open-dm-btn" class="action-btn" onclick="openDMModal()">
+    📩 <span id="dm-btn-text">Coach Direct</span>
+    <span id="dm-unread-badge" style="display: none; background: #45f3ff; color: #0b0c10; border-radius: 50%; padding: 2px 7px; font-size: 0.75rem; font-weight: 700; margin-left: 6px;">0</span>
+  </button>
   <button id="enable-notifications-btn" onclick="requestNotificationPermission()" style="width: auto; margin: 4px auto 0 auto; padding: 8px 16px; background-color: #1f2833; border: 1px solid #45f3ff33; color: var(--text-muted); border-radius: 20px; font-size: 0.8rem; font-weight: 600; cursor: pointer;">🔔 Enable Class Reminders</button>
 </div>
 
@@ -645,6 +652,39 @@
     <div id="community-posts-feed" style="display: flex; flex-direction: column; gap: 14px; max-height: 420px; overflow-y: auto; padding-right: 4px;">
       <p style="text-align: center; color: var(--text-muted); font-size: 0.9rem;">Loading community posts...</p>
     </div>
+
+  </div>
+</div>
+<!-- =========================================================================
+     COACH-TO-MEMBER DIRECT MESSAGING MODAL
+     ========================================================================= -->
+<div id="dm-modal" class="modal" style="display: none; position: fixed; z-index: 1000; left: 0; top: 0; width: 100%; height: 100%; overflow: auto; background-color: rgba(11, 12, 16, 0.92);">
+  <div class="modal-content card" style="max-width: 550px; margin: 40px auto; padding: 24px; background-color: #1f2833; border: 1px solid #45f3ff33; border-radius: 12px; position: relative; display: flex; flex-direction: column; height: 78vh;">
+    
+    <!-- Header -->
+    <div style="display: flex; justify-content: space-between; align-items: center; margin-bottom: 14px; padding-bottom: 12px; border-bottom: 1px solid #45f3ff22;">
+      <h2 id="dm-modal-title" style="margin: 0; color: #ffffff; font-size: 1.25rem;">📩 Direct Message: Coach</h2>
+      <button onclick="closeDMModal()" style="background: none; border: none; color: var(--text-muted); font-size: 1.5rem; cursor: pointer;">&times;</button>
+    </div>
+
+    <!-- Coach Member Selector (Visible only when Role === "Coach") -->
+    <div id="coach-recipient-bar" style="display: none; margin-bottom: 14px;">
+      <label for="dm-member-select" style="display: block; margin-bottom: 6px; font-size: 0.8rem; color: var(--text-muted);">Select Member Conversation</label>
+      <select id="dm-member-select" onchange="renderDMThread()" style="width: 100%; padding: 10px; border: 1px solid #45f3ff33; background-color: #0b0c10; color: #ffffff; border-radius: 8px; font-size: 0.95rem;">
+        <option value="">Select a member...</option>
+      </select>
+    </div>
+
+    <!-- Chat Feed Container -->
+    <div id="dm-chat-feed" style="flex: 1; display: flex; flex-direction: column; gap: 10px; overflow-y: auto; padding: 10px; background-color: #0b0c10; border: 1px solid #45f3ff22; border-radius: 8px; margin-bottom: 14px;">
+      <p style="text-align: center; color: var(--text-muted); font-size: 0.9rem;">Loading messages...</p>
+    </div>
+
+    <!-- Send Message Form -->
+    <form id="dm-form" onsubmit="handleSendDM(event)" style="display: flex; gap: 10px;">
+      <input type="text" id="dm-message-input" placeholder="Write a direct message..." required style="flex: 1; padding: 12px; border: 1px solid #45f3ff33; background-color: #0b0c10; color: #ffffff; border-radius: 8px; font-size: 0.95rem;">
+      <button type="submit" id="dm-send-btn" class="action-btn" style="width: auto; padding: 12px 20px; font-weight: 600;">Send</button>
+    </form>
 
   </div>
 </div>
