@@ -27,7 +27,7 @@ function checkLocalProfile() {
   const currentUsername = localStorage.getItem("iron_pulse_username");
 
   if (currentId && currentName && currentUsername) {
-    setupDashboardView(currentId, currentName, currentUsername, currentRole);
+    setupDashboardView(currentId, currentName, currentUsername);
     // 🍏 To your modern automated function call (or delete it if you want it to trigger by button click only):
 loadNutritionPlan();
   }
@@ -829,7 +829,7 @@ async function syncHistoryFromCloud() {
 const previousSetupDashboardView = window.setupDashboardView;
 window.setupDashboardView = function(id, name, username) {
   if (typeof previousSetupDashboardView === "function") {
-    previousSetupDashboardView(id, name, username, role = "Member);
+    previousSetupDashboardView(id, name, username);
   }
   loadNutritionTracker();
   loadHistoryLog();
