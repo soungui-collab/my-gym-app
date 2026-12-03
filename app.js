@@ -8,7 +8,7 @@ document.addEventListener("DOMContentLoaded", () => {
   checkLocalProfile();
 });
 
-function setupDashboardView(id, name, username) {
+function setupDashboardView(id, name, username, role = "Member") {
   const authCard = document.getElementById("auth-card");
   const dashView = document.getElementById("dashboard-view");
   
@@ -18,16 +18,18 @@ function setupDashboardView(id, name, username) {
   const dispName = document.getElementById("display-name") || document.getElementById("user-display-name");
   if (dispName) dispName.innerText = name;
 
-  
+  applyUserRole(role);
 }
 
 function checkLocalProfile() {
   const currentId = localStorage.getItem("iron_pulse_id");
   const currentName = localStorage.getItem("iron_pulse_name");
   const currentUsername = localStorage.getItem("iron_pulse_username");
+  const currentRole = localStorage.getItem("iron_pulse_role") || "Member";
+  localStorage.setItem("iron_pulse_role", userRole);
 
   if (currentId && currentName && currentUsername) {
-    setupDashboardView(currentId, currentName, currentUsername);
+    setupDashboardView(currentId, currentName, currentUsername, currentRole);
     // 🍏 To your modern automated function call (or delete it if you want it to trigger by button click only):
 loadNutritionPlan();
   }
@@ -117,6 +119,7 @@ document.getElementById('booking-section').addEventListener('click', function(ev
       const memberName = localStorage.getItem('iron_pulse_name') || 'Gym Member';
       const memberEmail = localStorage.getItem('iron_pulse_username') || 'member@example.com';
       const memberId = localStorage.getItem('iron_pulse_id') || 'ID-TEMP';
+      const userRole = result.user.Role || "Member";
 
       // ⚠️ PUT YOUR ACTUAL ACCURATE GOOGLE SCRIPT DEPLOYMENT URL HERE
       const webAppUrl = 'https://script.google.com/macros/s/AKfycbxwFu09velerANm9ZuV8vjBFzOhEVuJ1SgqavBEBIMe2ELHLFVZWbRiOTclXzPmD56e/exec';
