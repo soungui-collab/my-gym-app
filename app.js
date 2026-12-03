@@ -8,7 +8,7 @@ document.addEventListener("DOMContentLoaded", () => {
   checkLocalProfile();
 });
 
-function setupDashboardView(id, name, username) {
+function setupDashboardView(id, name, username, role = "Member") {
   const authCard = document.getElementById("auth-card");
   const dashView = document.getElementById("dashboard-view");
   
@@ -17,6 +17,8 @@ function setupDashboardView(id, name, username) {
   
   const dispName = document.getElementById("display-name") || document.getElementById("user-display-name");
   if (dispName) dispName.innerText = name;
+
+  applyUserRole(role);
 }
 
 function checkLocalProfile() {
@@ -25,7 +27,7 @@ function checkLocalProfile() {
   const currentUsername = localStorage.getItem("iron_pulse_username");
 
   if (currentId && currentName && currentUsername) {
-    setupDashboardView(currentId, currentName, currentUsername);
+    setupDashboardView(currentId, currentName, currentUsername, currentRole);
     // 🍏 To your modern automated function call (or delete it if you want it to trigger by button click only):
 loadNutritionPlan();
   }
@@ -322,10 +324,11 @@ async function handleAuthAction() {
   // 1. Secure profile keys in local storage
   localStorage.setItem("iron_pulse_id", memberId);
   localStorage.setItem("iron_pulse_name", displayName);
+        localStorage.setItem("iron_pulse_role", data.user.Role || "Member");
   localStorage.setItem("iron_pulse_username", username);
 
   // 2. Initialize the dashboard layout interface view
-  setupDashboardView(memberId, displayName, username);
+  setupDashboardView(memberId, displayName, username, role = "Member");
   
   
   
@@ -742,11 +745,12 @@ function secureLogout() {
   localStorage.removeItem("iron_pulse_id");
   localStorage.removeItem("iron_pulse_name");
   localStorage.removeItem("iron_pulse_username");
+  localStorage.removeItem("iron_pulse_role");
   window.location.reload();
 }
 
 const originalSetupDashboardView = window.setupDashboardView;
-window.setupDashboardView = function(id, name, username) {
+window.setupDashboardView = function(id, name, username, role = "Member") {
   if (typeof originalSetupDashboardView === "function") {
     originalSetupDashboardView(id, name, username);
   }
@@ -825,9 +829,9 @@ async function syncHistoryFromCloud() {
 
 // Hook cloud sync into dashboard initialization
 const previousSetupDashboardView = window.setupDashboardView;
-window.setupDashboardView = function(id, name, username) {
+window.setupDashboardView = function(id, name, username, role = "Member") {
   if (typeof previousSetupDashboardView === "function") {
-    previousSetupDashboardView(id, name, username);
+    previousSetupDashboardView(id, name, username, role = "Member);
   }
   loadNutritionTracker();
   loadHistoryLog();
