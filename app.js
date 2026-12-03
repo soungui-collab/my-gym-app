@@ -996,3 +996,170 @@ document.addEventListener("change", async function(event) {
     }
   }
 });
+/**
+ * =========================================================================
+ * D. COMMUNITY MESSAGE BOARD PIPELINES
+ * =========================================================================
+ */
+function openCommunityModal() {
+  const modal = document.getElementById("community-modal");
+  if (!modal) return;
+  modal.style.display = "flex";
+  loadCommunityPosts();
+}
+
+function closeCommunityModal() {
+  const modal = document.getElementById("community-modal");
+  if (modal) modal.style.display = "none";
+}
+
+function escapeCommunityHTML(str) {
+  return String(str || "").replace(/[&<>'"]/g, tag => ({
+    "&": "&amp;",
+    "<": "&lt;",
+    ">": "&gt;",
+    "'": "&#39;",
+    '"': "&quot;"
+  }[tag]));
+}
+
+async function loadCommunityPosts() {
+  const feed = document.getElementById("community-posts-feed");
+  if (!feed) return;
+
+  feed.innerHTML = "<p style='text-align: center; color: var(--text-muted); font-size: 0.9rem;'>Loading community posts...</p>";
+
+  try {
+    const response = await fetch(`${GOOGLE_APPS_SCRIPT_URL}?action=getCommunityPosts`);
+    const result = await response.json();
+
+    if (!result.success || !result.posts || result.posts.length === 0) {
+      feed.innerHTML = "<p style='text-align: center; color: var(--text-muted); font-size: 0.9rem;'>No posts yet. Be the first to share an update!</p>";
+      return;
+    }
+
+    feed.innerHTML = result.posts.map(post => `
+      <div class="community-post-card" style="background-color: #0b0c10; border: 1px solid #45f3ff22; border-radius: 8px; padding: 14px;">
+        <div style="display: flex; justify-content: space-between; align-items: center; margin-bottom: 8px;">
+          <div>
+            <strong style="color: #ffffff; font-size: 0.95rem;">${escapeCommunityHTML(post.author)}</strong>
+            <span style="font-size: 0.72rem; color: #45f3ff; background: #45f3ff15; padding: 2px 8px; border-radius: 12px; margin-left: 6px;">
+              ${escapeCommunityHTML(post.category)}
+            </span>
+          </div>
+          <small style="color: var(--text-muted); font-size: 0.75rem;">${escapeCommunityHTML(post.timestamp)}</small>
+        </div>
+
+        <p style="color: #e0e0e0; font-size: 0.92rem; line-height: 1.45; margin: 0 0 12px 0; white-space: pre-wrap;">${escapeCommunityHTML(post.message)}</p>
+
+        <div style="display: flex; justify-content: space-between; align-items: center; border-top: 1px solid #ffffff10; padding-top: 8px;">
+          <button type="button" onclick="handleLikePost('${escapeCommunityHTML(post.postId)}', this)" style="background: none; border: 1px solid #45f3ff33; color: #45f3ff; border-radius: 14px; padding: 4px 12px; font-size: 0.78rem; cursor: pointer;">
+            👍 Like (<span>${post.likes || 0}</span>)
+          </button>
+          <button type="button" onclick="handleReportPost('${escapeCommunityHTML(post.postId)}', this)" style="background: none; border: none; color: var(--text-muted); font-size: 0.75rem; cursor: pointer;">
+            🚩 Report
+          </button>
+        </div>
+      </div>
+    `).join("");
+  } catch (err) {
+    console.error("Error loading community posts:", err);
+    feed.innerHTML = "<p style='text-align: center; color: #ff6b6b; font-size: 0.9rem;'>Unable to load posts right now. Please try again.</p>";
+  }
+}
+
+// Handle New Post Form Submission
+const communityForm = document.getElementById("community-post-form");
+if (communityForm) {
+  communityForm.addEventListener("submit", async (e) => {
+    e.preventDefault();
+
+    const submitBtn = document.getElementById("submit-post-btn");
+    const categoryInput = document.getElementById("community-category");
+    const messageInput = document.getElementById("community-message");
+    const displayNameElem = document.getElementById("display-name");
+
+    const messageText = messageInput ? messageInput.value.trim() : "";
+    if (!messageText) return;
+
+    const authorName = (displayNameElem && displayNameElem.textContent && displayNameElem.textContent !== "Loading Profile...")
+      ? displayNameElem.textContent.trim()
+      : "Gym Member";
+
+    if (submitBtn) {
+      submitBtn.disabled = true;
+      submitBtn.textContent = "Posting...";
+    }
+
+    try {
+      const payload = {
+        action: "addCommunityPost",
+        author: authorName,
+        role: "Member",
+        category: categoryInput ? categoryInput.value : "General",
+        message: messageText
+      };
+
+      const response = await fetch(GOOGLE_APPS_SCRIPT_URL, {
+        method: "POST",
+        headers: { "Content-Type": "text/plain;charset=utf-8" },
+        body: JSON.stringify(payload)
+      });
+
+      const result = await response.json();
+      if (result.status === "success") {
+        communityForm.reset();
+        await loadCommunityPosts();
+      } else {
+        alert("Could not publish post: " + (result.message || "Unknown error"));
+      }
+    } catch (err) {
+      console.error("Post submission error:", err);
+      alert("Network error while posting. Please try again.");
+    } finally {
+      if (submitBtn) {
+        submitBtn.disabled = false;
+        submitBtn.textContent = "Post to Board";
+      }
+    }
+  });
+}
+
+async function handleLikePost(postId, btnElem) {
+  if (!postId || !btnElem) return;
+  btnElem.disabled = true;
+
+  const countSpan = btnElem.querySelector("span");
+  if (countSpan) {
+    countSpan.textContent = Number(countSpan.textContent || 0) + 1;
+  }
+
+  try {
+    await fetch(GOOGLE_APPS_SCRIPT_URL, {
+      method: "POST",
+      headers: { "Content-Type": "text/plain;charset=utf-8" },
+      body: JSON.stringify({ action: "likePost", postId: postId })
+    });
+  } catch (err) {
+    console.error("Error liking post:", err);
+  }
+}
+
+async function handleReportPost(postId, btnElem) {
+  if (!postId || !confirm("Report this post to gym admins for review?")) return;
+  if (btnElem) btnElem.disabled = true;
+
+  try {
+    const response = await fetch(GOOGLE_APPS_SCRIPT_URL, {
+      method: "POST",
+      headers: { "Content-Type": "text/plain;charset=utf-8" },
+      body: JSON.stringify({ action: "reportPost", postId: postId })
+    });
+    const result = await response.json();
+    if (result.status === "success") {
+      loadCommunityPosts(); // Refreshes feed and hides reported post automatically
+    }
+  } catch (err) {
+    console.error("Error reporting post:", err);
+  }
+}
