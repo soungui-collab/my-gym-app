@@ -602,6 +602,52 @@
         <div id="nutrition-modal-display"></div>
       </div>
     </div>
+<!-- =========================================================================
+     COMMUNITY MESSAGE BOARD MODAL
+     ========================================================================= -->
+<div id="community-modal" class="modal" style="display: none; position: fixed; z-index: 1000; left: 0; top: 0; width: 100%; height: 100%; overflow: auto; background-color: rgba(11, 12, 16, 0.92);">
+  <div class="modal-content card" style="max-width: 600px; margin: 40px auto; padding: 24px; background-color: #1f2833; border: 1px solid #45f3ff33; border-radius: 12px; position: relative;">
+    
+    <!-- Header -->
+    <div style="display: flex; justify-content: space-between; align-items: center; margin-bottom: 16px;">
+      <h2 style="margin: 0; color: #ffffff;">💬 Gym Community Board</h2>
+      <button onclick="closeCommunityModal()" style="background: none; border: none; color: var(--text-muted); font-size: 1.5rem; cursor: pointer;">&times;</button>
+    </div>
+
+    <!-- New Post Form -->
+    <form id="community-post-form" style="margin-bottom: 24px; padding-bottom: 20px; border-bottom: 1px solid #45f3ff22;">
+      <div class="form-group" style="margin-bottom: 12px;">
+        <label for="community-category" style="display: block; margin-bottom: 6px; font-size: 0.85rem; color: var(--text-muted);">Category</label>
+        <select id="community-category" style="width: 100%; padding: 10px; border: 1px solid #45f3ff33; background-color: #0b0c10; color: #ffffff; border-radius: 8px; font-size: 0.9rem;">
+          <option value="General">General Chat</option>
+          <option value="PR & Milestones">PR & Milestones 🏆</option>
+          <option value="Workout Tips">Workout Tips 💪</option>
+          <option value="Nutrition">Nutrition & Recipes 🥗</option>
+          <option value="Accountability">Accountability Check-In 🔥</option>
+        </select>
+      </div>
+
+      <div class="form-group" style="margin-bottom: 12px;">
+        <label for="community-message" style="display: block; margin-bottom: 6px; font-size: 0.85rem; color: var(--text-muted);">Share with the gym</label>
+        <textarea id="community-message" rows="3" placeholder="Post a win, ask a question, or encourage the crew..." required style="width: 100%; padding: 12px; border: 1px solid #45f3ff33; background-color: #0b0c10; color: #ffffff; border-radius: 8px; box-sizing: border-box; font-size: 0.95rem; font-family: inherit; resize: vertical;"></textarea>
+      </div>
+
+      <button type="submit" id="submit-post-btn" class="action-btn" style="width: 100%; padding: 12px; font-weight: 600;">Post to Board</button>
+    </form>
+
+    <!-- Feed Header & Refresh -->
+    <div style="display: flex; justify-content: space-between; align-items: center; margin-bottom: 14px;">
+      <span style="font-size: 0.85rem; color: var(--text-muted); font-weight: 600;">RECENT POSTS</span>
+      <button type="button" onclick="loadCommunityPosts()" style="background: none; border: 1px solid #45f3ff33; color: #45f3ff; border-radius: 14px; padding: 4px 12px; font-size: 0.75rem; cursor: pointer;">↻ Refresh</button>
+    </div>
+
+    <!-- Posts Feed Container -->
+    <div id="community-posts-feed" style="display: flex; flex-direction: column; gap: 14px; max-height: 420px; overflow-y: auto; padding-right: 4px;">
+      <p style="text-align: center; color: var(--text-muted); font-size: 0.9rem;">Loading community posts...</p>
+    </div>
+
+  </div>
+</div>
 
   <!-- 🔑 THE CRITICAL HOOKS THAT TELL THE BROWSER TO CLOSE SECURELY -->
   <script src="app.js"></script>
