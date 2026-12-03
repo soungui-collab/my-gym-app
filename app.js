@@ -1169,3 +1169,248 @@ async function handleReportPost(postId, btnElem) {
     console.error("Error reporting post:", err);
   }
 }
+// =========================================================================
+// ROLE CONFIGURATION & COACH-TO-MEMBER DIRECT MESSAGING
+// =========================================================================
+let allDirectMessages = [];
+let dmMemberRoster = [];
+let dmPollingTimer = null;
+
+function getActiveRole() {
+  return localStorage.getItem("iron_pulse_role") || "Member";
+}
+
+function getActiveName() {
+  return localStorage.getItem("iron_pulse_name") || document.getElementById("display-name")?.innerText.trim() || "Member";
+}
+
+function applyUserRole(role) {
+  const isCoach = (role === "Coach");
+  const coachBanner = document.getElementById("coach-banner");
+  const dmBtnText = document.getElementById("dm-btn-text");
+  const dmModalTitle = document.getElementById("dm-modal-title");
+
+  if (coachBanner) coachBanner.style.display = isCoach ? "flex" : "none";
+  if (dmBtnText) dmBtnText.innerText = isCoach ? "Member DMs" : "Coach Direct";
+  if (dmModalTitle) dmModalTitle.innerText = isCoach ? "📩 Member Direct Messages" : "📩 Direct Message: Coach";
+
+  if (isCoach) {
+    loadMemberRoster();
+  }
+  loadDirectMessages();
+}
+
+async function loadMemberRoster() {
+  try {
+    const res = await fetch(`${GOOGLE_API_URL}?action=getMemberRoster`);
+    const data = await res.json();
+    if (data.success) {
+      dmMemberRoster = data.members;
+      populateDMMemberDropdown();
+    }
+  } catch (err) {
+    console.error("Failed to load member roster:", err);
+  }
+}
+
+async function openDMModal() {
+  const modal = document.getElementById("dm-modal");
+  if (modal) modal.style.display = "block";
+
+  const isCoach = (getActiveRole() === "Coach");
+  const selectorBar = document.getElementById("coach-recipient-bar");
+  if (selectorBar) selectorBar.style.display = isCoach ? "block" : "none";
+
+  if (isCoach && dmMemberRoster.length === 0) {
+    await loadMemberRoster();
+  }
+
+  await loadDirectMessages();
+  markDirectMessagesRead();
+
+  if (dmPollingTimer) clearInterval(dmPollingTimer);
+  dmPollingTimer = setInterval(loadDirectMessages, 10000);
+}
+
+function closeDMModal() {
+  const modal = document.getElementById("dm-modal");
+  if (modal) modal.style.display = "none";
+  if (dmPollingTimer) clearInterval(dmPollingTimer);
+}
+
+async function loadDirectMessages() {
+  const user = getActiveName();
+  const role = getActiveRole();
+
+  try {
+    const url = `${GOOGLE_API_URL}?action=getDirectMessages&user=${encodeURIComponent(user)}&role=${encodeURIComponent(role)}`;
+    const res = await fetch(url);
+    const data = await res.json();
+
+    if (data.success) {
+      allDirectMessages = data.messages;
+      if (role === "Coach") populateDMMemberDropdown();
+      renderDMThread();
+      updateDMUnreadBadge();
+    }
+  } catch (err) {
+    console.error("Failed to fetch direct messages:", err);
+  }
+}
+
+function populateDMMemberDropdown() {
+  const select = document.getElementById("dm-member-select");
+  if (!select) return;
+
+  const previousSelection = select.value;
+  const membersSet = new Set(dmMemberRoster);
+
+  allDirectMessages.forEach(m => {
+    if (m.sender !== "Coach") membersSet.add(m.sender);
+    if (m.recipient !== "Coach") membersSet.add(m.recipient);
+  });
+
+  select.innerHTML = '<option value="">Select a member...</option>';
+  membersSet.forEach(member => {
+    const unreadCount = allDirectMessages.filter(
+      m => m.sender === member && m.recipient === "Coach" && m.status === "Unread"
+    ).length;
+
+    const option = document.createElement("option");
+    option.value = member;
+    option.textContent = unreadCount > 0 ? `${member} (${unreadCount} unread)` : member;
+    if (member === previousSelection) option.selected = true;
+    select.appendChild(option);
+  });
+}
+
+function renderDMThread() {
+  const feed = document.getElementById("dm-chat-feed");
+  if (!feed) return;
+
+  const isCoach = (getActiveRole() === "Coach");
+  const currentUser = getActiveName();
+  const targetMember = isCoach ? document.getElementById("dm-member-select")?.value : "Coach";
+
+  if (isCoach && !targetMember) {
+    feed.innerHTML = '<p style="text-align: center; color: var(--text-muted); margin-top: 20px;">Select a member above to view or start a conversation.</p>';
+    return;
+  }
+
+  const thread = allDirectMessages.filter(m => {
+    if (isCoach) {
+      return (m.sender === "Coach" && m.recipient === targetMember) ||
+             (m.sender === targetMember && m.recipient === "Coach");
+    } else {
+      return (m.sender === currentUser && m.recipient === "Coach") ||
+             (m.sender === "Coach" && m.recipient === currentUser);
+    }
+  });
+
+  if (thread.length === 0) {
+    feed.innerHTML = '<p style="text-align: center; color: var(--text-muted); margin-top: 20px;">No messages yet. Say hello!</p>';
+    return;
+  }
+
+  feed.innerHTML = thread.map(msg => {
+    const isMine = isCoach ? (msg.sender === "Coach") : (msg.sender === currentUser);
+    const align = isMine ? "flex-end" : "flex-start";
+    const bg = isMine ? "#45f3ff" : "#1f2833";
+    const textColor = isMine ? "#0b0c10" : "#ffffff";
+    const border = isMine ? "none" : "1px solid #45f3ff33";
+    const timeStr = new Date(msg.timestamp).toLocaleTimeString([], { hour: "2-digit", minute: "2-digit" });
+
+    return `
+      <div style="align-self: ${align}; max-width: 78%; background-color: ${bg}; color: ${textColor}; border: ${border}; padding: 10px 14px; border-radius: 12px; font-size: 0.92rem; line-height: 1.4;">
+        <div>${msg.message}</div>
+        <div style="font-size: 0.7rem; opacity: 0.75; text-align: right; margin-top: 4px;">${timeStr}</div>
+      </div>
+    `;
+  }).join("");
+
+  feed.scrollTop = feed.scrollHeight;
+}
+
+async function handleSendDM(e) {
+  e.preventDefault();
+  const input = document.getElementById("dm-message-input");
+  const btn = document.getElementById("dm-send-btn");
+  const text = input.value.trim();
+  if (!text) return;
+
+  const isCoach = (getActiveRole() === "Coach");
+  const sender = isCoach ? "Coach" : getActiveName();
+  const recipient = isCoach ? document.getElementById("dm-member-select")?.value : "Coach";
+
+  if (!recipient) {
+    alert("Please select a member from the dropdown first.");
+    return;
+  }
+
+  btn.disabled = true;
+  input.value = "";
+
+  allDirectMessages.push({
+    timestamp: new Date().toISOString(),
+    sender: sender,
+    recipient: recipient,
+    message: text,
+    status: "Unread"
+  });
+  renderDMThread();
+
+  try {
+    await fetch(GOOGLE_APPS_SCRIPT_URL, {
+      method: "POST",
+      headers: { "Content-Type": "text/plain;charset=utf-8" },
+      body: JSON.stringify({
+        action: "sendDirectMessage",
+        sender: sender,
+        recipient: recipient,
+        message: text
+      })
+    });
+    await loadDirectMessages();
+  } catch (err) {
+    console.error("Error sending direct message:", err);
+  } finally {
+    btn.disabled = false;
+    input.focus();
+  }
+}
+
+async function markDirectMessagesRead() {
+  const user = getActiveName();
+  const role = getActiveRole();
+
+  try {
+    await fetch(GOOGLE_APPS_SCRIPT_URL, {
+      method: "POST",
+      headers: { "Content-Type": "text/plain;charset=utf-8" },
+      body: JSON.stringify({
+        action: "markDirectMessagesRead",
+        user: user,
+        role: role
+      })
+    });
+    const badge = document.getElementById("dm-unread-badge");
+    if (badge) badge.style.display = "none";
+  } catch (err) {
+    console.error("Error marking DMs as read:", err);
+  }
+}
+
+function updateDMUnreadBadge() {
+  const isCoach = (getActiveRole() === "Coach");
+  const targetRecipient = isCoach ? "Coach" : getActiveName();
+  const unreadCount = allDirectMessages.filter(m => m.recipient === targetRecipient && m.status === "Unread").length;
+  const badge = document.getElementById("dm-unread-badge");
+
+  if (!badge) return;
+  if (unreadCount > 0) {
+    badge.innerText = unreadCount;
+    badge.style.display = "inline-block";
+  } else {
+    badge.style.display = "none";
+  }
+}
