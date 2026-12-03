@@ -18,7 +18,7 @@ function setupDashboardView(id, name, username) {
   const dispName = document.getElementById("display-name") || document.getElementById("user-display-name");
   if (dispName) dispName.innerText = name;
 
-  applyUserRole(role);
+  
 }
 
 function checkLocalProfile() {
