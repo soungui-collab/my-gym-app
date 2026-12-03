@@ -328,7 +328,7 @@ async function handleAuthAction() {
   localStorage.setItem("iron_pulse_username", username);
 
   // 2. Initialize the dashboard layout interface view
-  setupDashboardView(memberId, displayName, username, role = "Member");
+  setupDashboardView(memberId, displayName, username);
   
   
   
@@ -750,7 +750,7 @@ function secureLogout() {
 }
 
 const originalSetupDashboardView = window.setupDashboardView;
-window.setupDashboardView = function(id, name, username, role = "Member") {
+window.setupDashboardView = function(id, name, username) {
   if (typeof originalSetupDashboardView === "function") {
     originalSetupDashboardView(id, name, username);
   }
@@ -829,7 +829,7 @@ async function syncHistoryFromCloud() {
 
 // Hook cloud sync into dashboard initialization
 const previousSetupDashboardView = window.setupDashboardView;
-window.setupDashboardView = function(id, name, username, role = "Member") {
+window.setupDashboardView = function(id, name, username) {
   if (typeof previousSetupDashboardView === "function") {
     previousSetupDashboardView(id, name, username, role = "Member);
   }
