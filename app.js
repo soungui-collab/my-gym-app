@@ -324,7 +324,6 @@ async function handleAuthAction() {
   // 1. Secure profile keys in local storage
   localStorage.setItem("iron_pulse_id", memberId);
   localStorage.setItem("iron_pulse_name", displayName);
-        localStorage.setItem("iron_pulse_role", data.user.Role || "Member");
   localStorage.setItem("iron_pulse_username", username);
 
   // 2. Initialize the dashboard layout interface view
