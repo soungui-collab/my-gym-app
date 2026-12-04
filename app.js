@@ -1364,7 +1364,7 @@ async function handleSendDM(e) {
   renderDMThread();
 
   try {
-    await fetch(GOOGLE_APPS_SCRIPT_URL, {
+    await fetch(GOOGLE_API_URL, {
       method: "POST",
       headers: { "Content-Type": "text/plain;charset=utf-8" },
       body: JSON.stringify({
@@ -1388,7 +1388,7 @@ async function markDirectMessagesRead() {
   const role = getActiveRole();
 
   try {
-    await fetch(GOOGLE_APPS_SCRIPT_URL, {
+    await fetch(GOOGLE_API_URL, {
       method: "POST",
       headers: { "Content-Type": "text/plain;charset=utf-8" },
       body: JSON.stringify({
