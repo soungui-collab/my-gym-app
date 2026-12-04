@@ -29,7 +29,7 @@ function checkLocalProfile() {
 
   if (currentId && currentName && currentUsername) {
     setupDashboardView(currentId, currentName, currentUsername, currentRole);
-    loadNutritionPlan();
+    
   }
 }
 
