@@ -1029,7 +1029,7 @@ function escapeCommunityHTML(str) {
   }[tag]));
 }
 
-async function let cachedCommunityPosts = [];
+let cachedCommunityPosts = [];
 
 async function loadCommunityPosts(silent = false) {
   const feed = document.getElementById("community-posts-feed");
