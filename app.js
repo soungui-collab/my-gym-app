@@ -1475,6 +1475,7 @@ function updateDMUnreadBadge() {
   } else {
     badge.style.display = "none";
   }
+  updateAppIconBadge();
 }
 // =========================================================================
 // COMMUNITY REPLIES, UNREAD BADGES & APP ICON BADGING
