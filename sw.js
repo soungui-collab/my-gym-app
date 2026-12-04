@@ -1,4 +1,4 @@
-const CACHE_NAME = 'gym-app-v3';
+const CACHE_NAME = 'gym-app-v4';
 
 // Ensure all paths match your exact GitHub repository structure
 const ASSETS_TO_CACHE = [
@@ -35,10 +35,11 @@ self.addEventListener('activate', (event) => {
 });
 
 self.addEventListener('fetch', (event) => {
-  // Always bypass cache for live Google Apps Script requests
-  if (event.request.url.includes('://google.com')) {
+  // Always bypass cache for non-GET requests (like POST) and live Google Apps Script requests
+  if (event.request.method !== 'GET' || event.request.url.includes('https://google.com') || event.request.url.includes('googleusercontent.com')) {
     return;
   }
+
 
   // Network-first strategy: tries live GitHub files first, falls back to cache if offline
   event.respondWith(
