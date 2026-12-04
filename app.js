@@ -1259,6 +1259,7 @@ function applyUserRole(role) {
     loadMemberRoster();
   }
   loadDirectMessages();
+  loadCommunityPosts(true);
 }
 
 async function loadMemberRoster() {
