@@ -1029,51 +1029,108 @@ function escapeCommunityHTML(str) {
   }[tag]));
 }
 
-async function loadCommunityPosts() {
-  const feed = document.getElementById("community-posts-feed");
-  if (!feed) return;
+async function let cachedCommunityPosts = [];
 
-  feed.innerHTML = "<p style='text-align: center; color: var(--text-muted); font-size: 0.9rem;'>Loading community posts...</p>";
+async function loadCommunityPosts(silent = false) {
+  const feed = document.getElementById("community-posts-feed");
+  if (feed && !silent) {
+    feed.innerHTML = "<p style='text-align: center; color: var(--text-muted); font-size: 0.9rem;'>Loading community posts...</p>";
+  }
 
   try {
-    // 1. CHANGED TO GOOGLE_API_URL
     const response = await fetch(`${GOOGLE_API_URL}?action=getCommunityPosts`);
     const result = await response.json();
 
-    if (!result.success || !result.posts || result.posts.length === 0) {
+    if (!result.success || !result.posts) return;
+
+    cachedCommunityPosts = result.posts;
+    updateAllUnreadBadges();
+
+    if (!feed) return;
+    if (result.posts.length === 0) {
       feed.innerHTML = "<p style='text-align: center; color: var(--text-muted); font-size: 0.9rem;'>No posts yet. Be the first to share an update!</p>";
       return;
     }
 
-    feed.innerHTML = result.posts.map(post => `
-      <div class="community-post-card" style="background-color: #0b0c10; border: 1px solid #45f3ff22; border-radius: 8px; padding: 14px;">
-        <div style="display: flex; justify-content: space-between; align-items: center; margin-bottom: 8px;">
-          <div>
-            <strong style="color: #ffffff; font-size: 0.95rem;">${escapeCommunityHTML(post.author)}</strong>
-            <span style="font-size: 0.72rem; color: #45f3ff; background: #45f3ff15; padding: 2px 8px; border-radius: 12px; margin-left: 6px;">
-              ${escapeCommunityHTML(post.category)}
-            </span>
+    // Separate top-level posts from replies
+    const mainPosts = result.posts.filter(p => !p.parentPostId);
+    const repliesMap = {};
+    result.posts.filter(p => p.parentPostId).reverse().forEach(reply => {
+      if (!repliesMap[reply.parentPostId]) repliesMap[reply.parentPostId] = [];
+      repliesMap[reply.parentPostId].push(reply);
+    });
+
+    feed.innerHTML = mainPosts.map(post => {
+      const replies = repliesMap[post.postId] || [];
+      const coachTag = post.role === "Coach"
+        ? `<span style="font-size: 0.68rem; background: #45f3ff; color: #0b0c10; font-weight: 700; padding: 1px 6px; border-radius: 8px; margin-left: 4px;">COACH</span>`
+        : "";
+
+      const repliesHTML = replies.length > 0 ? `
+        <div style="margin-top: 10px; padding-left: 12px; border-left: 2px solid #45f3ff44; display: flex; flex-direction: column; gap: 8px;">
+          ${replies.map(r => `
+            <div style="background-color: #141a21; border-radius: 6px; padding: 8px 10px;">
+              <div style="display: flex; justify-content: space-between; align-items: center; margin-bottom: 4px;">
+                <div>
+                  <strong style="color: #ffffff; font-size: 0.85rem;">${escapeCommunityHTML(r.author)}</strong>
+                  ${r.role === "Coach" ? `<span style="font-size: 0.65rem; background: #45f3ff; color: #0b0c10; font-weight: 700; padding: 1px 5px; border-radius: 6px; margin-left: 4px;">COACH</span>` : ""}
+                </div>
+                <small style="color: var(--text-muted); font-size: 0.7rem;">${escapeCommunityHTML(r.timestamp)}</small>
+              </div>
+              <p style="color: #d0d5dd; font-size: 0.85rem; margin: 0; white-space: pre-wrap;">${escapeCommunityHTML(r.message)}</p>
+            </div>
+          `).join("")}
+        </div>
+      ` : "";
+
+      return `
+        <div class="community-post-card" style="background-color: #0b0c10; border: 1px solid #45f3ff22; border-radius: 8px; padding: 14px;">
+          <div style="display: flex; justify-content: space-between; align-items: center; margin-bottom: 8px;">
+            <div>
+              <strong style="color: #ffffff; font-size: 0.95rem;">${escapeCommunityHTML(post.author)}</strong>${coachTag}
+              <span style="font-size: 0.72rem; color: #45f3ff; background: #45f3ff15; padding: 2px 8px; border-radius: 12px; margin-left: 6px;">
+                ${escapeCommunityHTML(post.category)}
+              </span>
+            </div>
+            <small style="color: var(--text-muted); font-size: 0.75rem;">${escapeCommunityHTML(post.timestamp)}</small>
           </div>
-          <small style="color: var(--text-muted); font-size: 0.75rem;">${escapeCommunityHTML(post.timestamp)}</small>
-        </div>
 
-        <p style="color: #e0e0e0; font-size: 0.92rem; line-height: 1.45; margin: 0 0 12px 0; white-space: pre-wrap;">${escapeCommunityHTML(post.message)}</p>
+          <p style="color: #e0e0e0; font-size: 0.92rem; line-height: 1.45; margin: 0 0 12px 0; white-space: pre-wrap;">${escapeCommunityHTML(post.message)}</p>
 
-        <div style="display: flex; justify-content: space-between; align-items: center; border-top: 1px solid #ffffff10; padding-top: 8px;">
-          <button type="button" onclick="handleLikePost('${escapeCommunityHTML(post.postId)}', this)" style="background: none; border: 1px solid #45f3ff33; color: #45f3ff; border-radius: 14px; padding: 4px 12px; font-size: 0.78rem; cursor: pointer;">
-            👍 Like (<span>${post.likes || 0}</span>)
-          </button>
-          <button type="button" onclick="handleReportPost('${escapeCommunityHTML(post.postId)}', this)" style="background: none; border: none; color: var(--text-muted); font-size: 0.75rem; cursor: pointer;">
-            🚩 Report
-          </button>
+          <div style="display: flex; justify-content: space-between; align-items: center; border-top: 1px solid #ffffff10; padding-top: 8px;">
+            <div style="display: flex; gap: 8px;">
+              <button type="button" onclick="handleLikePost('${escapeCommunityHTML(post.postId)}', this)" style="background: none; border: 1px solid #45f3ff33; color: #45f3ff; border-radius: 14px; padding: 4px 12px; font-size: 0.78rem; cursor: pointer;">
+                👍 Like (<span>${post.likes || 0}</span>)
+              </button>
+              <button type="button" onclick="toggleReplyForm('${escapeCommunityHTML(post.postId)}')" style="background: none; border: 1px solid #ffffff22; color: #c5c6c7; border-radius: 14px; padding: 4px 12px; font-size: 0.78rem; cursor: pointer;">
+                💬 Reply (${replies.length})
+              </button>
+            </div>
+            <button type="button" onclick="handleReportPost('${escapeCommunityHTML(post.postId)}', this)" style="background: none; border: none; color: var(--text-muted); font-size: 0.75rem; cursor: pointer;">
+              🚩 Report
+            </button>
+          </div>
+
+          ${repliesHTML}
+
+          <!-- Inline Reply Form -->
+          <form id="reply-form-${escapeCommunityHTML(post.postId)}" onsubmit="handleReplySubmit(event, '${escapeCommunityHTML(post.postId)}')" style="display: none; margin-top: 10px; gap: 6px;">
+            <input type="text" id="reply-input-${escapeCommunityHTML(post.postId)}" placeholder="Write a reply..." required style="flex: 1; padding: 8px 10px; border: 1px solid #45f3ff33; background-color: #141a21; color: #ffffff; border-radius: 6px; font-size: 0.85rem;">
+            <button type="submit" style="padding: 8px 12px; background-color: #45f3ff; color: #0b0c10; border: none; border-radius: 6px; font-weight: 700; font-size: 0.8rem; cursor: pointer;">Send</button>
+          </form>
         </div>
-      </div>
-    `).join("");
+      `;
+    }).join("");
+
+    markCommunityAsRead();
   } catch (err) {
     console.error("Error loading community posts:", err);
-    feed.innerHTML = "<p style='text-align: center; color: #ff6b6b; font-size: 0.9rem;'>Unable to load posts right now. Please try again.</p>";
+    if (!silent && feed) {
+      feed.innerHTML = "<p style='text-align: center; color: #ff6b6b; font-size: 0.9rem;'>Unable to load posts right now. Please try again.</p>";
+    }
   }
 }
+
 
 // Handle New Post Form Submission
 const communityForm = document.getElementById("community-post-form");
@@ -1416,5 +1473,95 @@ function updateDMUnreadBadge() {
     badge.style.display = "inline-block";
   } else {
     badge.style.display = "none";
+  }
+}
+// =========================================================================
+// COMMUNITY REPLIES, UNREAD BADGES & APP ICON BADGING
+// =========================================================================
+function toggleReplyForm(postId) {
+  const form = document.getElementById(`reply-form-${postId}`);
+  const input = document.getElementById(`reply-input-${postId}`);
+  if (!form) return;
+  const isHidden = form.style.display === "none";
+  form.style.display = isHidden ? "flex" : "none";
+  if (isHidden && input) input.focus();
+}
+
+async function handleReplySubmit(e, parentPostId) {
+  e.preventDefault();
+  const input = document.getElementById(`reply-input-${parentPostId}`);
+  const message = input ? input.value.trim() : "";
+  if (!message) return;
+
+  const btn = e.target.querySelector("button[type='submit']");
+  if (btn) btn.disabled = true;
+
+  try {
+    await fetch(GOOGLE_API_URL, {
+      method: "POST",
+      headers: { "Content-Type": "text/plain;charset=utf-8" },
+      body: JSON.stringify({
+        action: "addCommunityPost",
+        author: getActiveName(),
+        role: getActiveRole(),
+        category: "Reply",
+        message: message,
+        parentPostId: parentPostId
+      })
+    });
+    if (input) input.value = "";
+    await loadCommunityPosts();
+  } catch (err) {
+    console.error("Failed to post reply:", err);
+  } finally {
+    if (btn) btn.disabled = false;
+  }
+}
+
+function markCommunityAsRead() {
+  if (cachedCommunityPosts.length > 0) {
+    // Store the newest postId so older posts are marked seen
+    localStorage.setItem("iron_pulse_last_seen_post", cachedCommunityPosts[0].postId);
+  }
+  const badge = document.getElementById("comm-unread-badge");
+  if (badge) badge.style.display = "none";
+  updateAppIconBadge();
+}
+
+function updateAllUnreadBadges() {
+  const lastSeenId = localStorage.getItem("iron_pulse_last_seen_post") || "";
+  const currentUser = getActiveName();
+  let unreadComm = 0;
+
+  for (const post of cachedCommunityPosts) {
+    if (post.postId === lastSeenId) break;
+    if (post.author !== currentUser) unreadComm++;
+  }
+
+  const commBadge = document.getElementById("comm-unread-badge");
+  if (commBadge) {
+    if (unreadComm > 0) {
+      commBadge.innerText = unreadComm;
+      commBadge.style.display = "inline-block";
+    } else {
+      commBadge.style.display = "none";
+    }
+  }
+
+  updateAppIconBadge();
+}
+
+function updateAppIconBadge() {
+  const dmCount = parseInt(document.getElementById("dm-unread-badge")?.innerText || "0", 10) || 0;
+  const commCount = parseInt(document.getElementById("comm-unread-badge")?.innerText || "0", 10) || 0;
+  const totalUnread = (document.getElementById("dm-unread-badge")?.style.display !== "none" ? dmCount : 0) +
+                      (document.getElementById("comm-unread-badge")?.style.display !== "none" ? commCount : 0);
+
+  if ("setAppBadge" in navigator) {
+    if (totalUnread > 0) {
+      navigator.setAppBadge(totalUnread).catch(() => {});
+    } else {
+      navigator.clearAppBadge().catch(() => {});
+    }
   }
 }
