@@ -289,6 +289,8 @@ async function handleAuthAction() {
   const activateBtn = document.getElementById("activate-profile-btn");
   const userRole = result.user.Role || "Member";
 
+  localStorage.setItem("iron_pulse_role", userRole);
+
   if (!usernameElem || !passwordElem) return;
 
   const username = usernameElem.value.trim().toLowerCase();
