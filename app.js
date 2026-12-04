@@ -117,7 +117,7 @@ document.getElementById('booking-section').addEventListener('click', function(ev
       const memberName = localStorage.getItem('iron_pulse_name') || 'Gym Member';
       const memberEmail = localStorage.getItem('iron_pulse_username') || 'member@example.com';
       const memberId = localStorage.getItem('iron_pulse_id') || 'ID-TEMP';
-      const userRole = result.user.Role || "Member";
+      
 
       // ⚠️ PUT YOUR ACTUAL ACCURATE GOOGLE SCRIPT DEPLOYMENT URL HERE
       const webAppUrl = 'https://script.google.com/macros/s/AKfycbzCqCk9fmNXAwLgpHYPSbixHky2vJuabT4H1-WhjWzuHLW2cXMsiOvKE_RchAHp-bEA/exec';
