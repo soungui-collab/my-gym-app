@@ -287,9 +287,7 @@ async function handleAuthAction() {
   const nameElem = document.getElementById("user-name");
   const emailElem = document.getElementById("user-email");
   const activateBtn = document.getElementById("activate-profile-btn");
-  const userRole = result.user.Role || "Member";
-
-  localStorage.setItem("iron_pulse_role", userRole);
+  
 
   if (!usernameElem || !passwordElem) return;
 
@@ -324,14 +322,16 @@ async function handleAuthAction() {
       if (result.success) {
   const displayName = result.user.ClientName || username;
   const memberId = "MBR-" + username;
+const userRole = result.user.Role || "Member";
 
+  localStorage.setItem("iron_pulse_role", userRole);
   // 1. Secure profile keys in local storage
   localStorage.setItem("iron_pulse_id", memberId);
   localStorage.setItem("iron_pulse_name", displayName);
   localStorage.setItem("iron_pulse_username", username);
 
   // 2. Initialize the dashboard layout interface view
-  setupDashboardView(memberId, displayName, username);
+  setupDashboardView(memberId, displayName, username, userRole);
   
   
   
