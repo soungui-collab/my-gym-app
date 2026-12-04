@@ -287,6 +287,7 @@ async function handleAuthAction() {
   const nameElem = document.getElementById("user-name");
   const emailElem = document.getElementById("user-email");
   const activateBtn = document.getElementById("activate-profile-btn");
+  const userRole = result.user.Role || "Member";
 
   if (!usernameElem || !passwordElem) return;
 
