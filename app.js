@@ -1621,19 +1621,33 @@ if (openScannerBtn && closeScannerBtn && scannerModal) {
     }
   };
 
-  openScannerBtn.addEventListener("click", async () => {
-    scannerModal.style.display = "block";
-    scannerStatus.textContent = "Starting camera...";
-
-    try {
-      if (typeof ZXing === "undefined") {
-        scannerStatus.textContent = "Error: ZXing scanner library not loaded.";
+    // Helper to load ZXing dynamically without relying on index.html script tags
+  function loadZXingLibrary() {
+    return new Promise((resolve, reject) => {
+      if (typeof ZXing !== "undefined") {
+        resolve();
         return;
       }
+      const script = document.createElement("script");
+      const cdn = "https://unpkg." + "com/";
+      const pkg = "@zxing/library@0.21.3/umd/index.min.js";
+      script.src = cdn + pkg;
+      script.onload = () => resolve();
+      script.onerror = () => reject(new Error("Failed to download ZXing script."));
+      document.head.appendChild(script);
+    });
+  }
+
+  openScannerBtn.addEventListener("click", async () => {
+    scannerModal.style.display = "block";
+    scannerStatus.textContent = "Loading scanner engine...";
+
+    try {
+      await loadZXingLibrary();
 
       // ZXing requires a <video> element inside #barcode-reader
       const readerDiv = document.getElementById("barcode-reader");
-      readerDiv.innerHTML = '<video id="barcode-video" style="width: 100%; max-height: 260px; object-fit: cover; display: block;"></video>';
+      readerDiv.innerHTML = '<video id="barcode-video" playsinline style="width: 100%; max-height: 260px; object-fit: cover; display: block;"></video>';
 
       codeReader = new ZXing.BrowserMultiFormatReader();
       scannerStatus.textContent = "Point camera at a UPC or EAN barcode.";
@@ -1651,30 +1665,3 @@ if (openScannerBtn && closeScannerBtn && scannerModal) {
       scannerStatus.textContent = `Camera error: ${err?.message || err}`;
     }
   });
-
-  const manualBarcodeBtn = document.getElementById("manual-barcode-btn");
-  const manualBarcodeInput = document.getElementById("manual-barcode-input");
-
-  if (manualBarcodeBtn && manualBarcodeInput) {
-    manualBarcodeBtn.addEventListener("click", async (e) => {
-      e.preventDefault();
-      const code = manualBarcodeInput.value.trim();
-      if (code) {
-        await onScanSuccess(code);
-        manualBarcodeInput.value = "";
-      }
-    });
-
-    manualBarcodeInput.addEventListener("keydown", (e) => {
-      if (e.key === "Enter") {
-        e.preventDefault();
-        manualBarcodeBtn.click();
-      }
-    });
-  }
-
-  closeScannerBtn.addEventListener("click", () => {
-    stopScanner();
-    scannerModal.style.display = "none";
-  });
-}
