@@ -1621,7 +1621,7 @@ if (openScannerBtn && closeScannerBtn && scannerModal) {
     }
   };
 
-    // Helper to load ZXing dynamically without relying on index.html script tags
+  // Helper to load ZXing dynamically without relying on index.html script tags
   function loadZXingLibrary() {
     return new Promise((resolve, reject) => {
       if (typeof ZXing !== "undefined") {
@@ -1638,6 +1638,7 @@ if (openScannerBtn && closeScannerBtn && scannerModal) {
     });
   }
 
+  // 1. Open modal and start ZXing camera
   openScannerBtn.addEventListener("click", async () => {
     scannerModal.style.display = "block";
     scannerStatus.textContent = "Loading scanner engine...";
@@ -1665,3 +1666,33 @@ if (openScannerBtn && closeScannerBtn && scannerModal) {
       scannerStatus.textContent = `Camera error: ${err?.message || err}`;
     }
   });
+
+  // 2. Manual barcode Lookup button inside modal
+  const manualBarcodeBtn = document.getElementById("manual-barcode-btn");
+  const manualBarcodeInput = document.getElementById("manual-barcode-input");
+
+  if (manualBarcodeBtn && manualBarcodeInput) {
+    manualBarcodeBtn.addEventListener("click", async (e) => {
+      e.preventDefault();
+      const code = manualBarcodeInput.value.trim();
+      if (code) {
+        await onScanSuccess(code);
+        manualBarcodeInput.value = "";
+      }
+    });
+
+    manualBarcodeInput.addEventListener("keydown", (e) => {
+      if (e.key === "Enter") {
+        e.preventDefault();
+        manualBarcodeBtn.click();
+      }
+    });
+  }
+
+  // 3. Close modal button
+  closeScannerBtn.addEventListener("click", () => {
+    stopScanner();
+    scannerModal.style.display = "none";
+  });
+}
+
