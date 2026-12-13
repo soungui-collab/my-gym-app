@@ -1570,6 +1570,13 @@ function updateAppIconBadge() {
 // ==========================================
 // BARCODE SCANNER INTEGRATION
 // ==========================================
+  const openScannerBtn = document.getElementById("open-scanner-btn");
+const closeScannerBtn = document.getElementById("close-scanner-btn");
+const scannerModal = document.getElementById("barcode-scanner-modal");
+const scannerStatus = document.getElementById("scanner-status");
+let html5QrCode;
+
+if (openScannerBtn && closeScannerBtn && scannerModal) {
   openScannerBtn.addEventListener("click", async () => {
     scannerModal.style.display = "block";
     scannerStatus.textContent = "Starting camera...";
@@ -1580,24 +1587,16 @@ function updateAppIconBadge() {
         return;
       }
 
-      // Explicitly target grocery barcode formats (UPC & EAN)
-      const formatsToSupport = [
-        Html5QrcodeSupportedFormats.UPC_A,
-        Html5QrcodeSupportedFormats.UPC_E,
-        Html5QrcodeSupportedFormats.EAN_13,
-        Html5QrcodeSupportedFormats.EAN_8,
-        Html5QrcodeSupportedFormats.CODE_128
-      ];
+      // Clean up any previous scanner instance before starting a new one
+      if (html5QrCode) {
+        try { await html5QrCode.clear(); } catch (e) {}
+      }
 
-      html5QrCode = new Html5Qrcode("barcode-reader", {
-        formatsToSupport: formatsToSupport,
-        useBarCodeDetectorIfSupported: true
-      });
+      html5QrCode = new Html5Qrcode("barcode-reader");
 
       const config = {
         fps: 15,
-        qrbox: { width: 280, height: 120 },
-        aspectRatio: 1.777778
+        qrbox: { width: 280, height: 120 }
       };
 
       const onScanSuccess = async (barcode) => {
@@ -1629,7 +1628,7 @@ function updateAppIconBadge() {
         scannerModal.style.display = "none";
       };
 
-      // Use facingMode directly so iOS picks the main autofocus camera (and works inside iOS apps too)
+      // Try rear camera directly first, then fall back to default/front camera
       try {
         await html5QrCode.start({ facingMode: "environment" }, config, onScanSuccess);
       } catch (rearErr) {
@@ -1641,3 +1640,15 @@ function updateAppIconBadge() {
       scannerStatus.textContent = `Camera error: ${err?.message || err}`;
     }
   });
+
+  async function stopScanner() {
+    if (html5QrCode && html5QrCode.isScanning) {
+      await html5QrCode.stop();
+    }
+  }
+
+  closeScannerBtn.addEventListener("click", async () => {
+    await stopScanner();
+    scannerModal.style.display = "none";
+  });
+}
