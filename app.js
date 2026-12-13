@@ -1685,7 +1685,7 @@ if (openScannerBtn && closeScannerBtn && scannerModal) {
           }
         },
         decoder: {
-          readers: ["upc_reader", "upc_e_reader", "ean_reader", "ean_8_reader"]
+          readers: ["upc_reader", "upc_e_reader", "ean_reader", "ean_8_reader", "code_128_reader"]
         },
         locate: true
       }, (err) => {
