@@ -1567,3 +1567,68 @@ function updateAppIconBadge() {
     }
   }
 }
+// ==========================================
+// BARCODE SCANNER INTEGRATION
+// ==========================================
+const openScannerBtn = document.getElementById("open-scanner-btn");
+const closeScannerBtn = document.getElementById("close-scanner-btn");
+const scannerModal = document.getElementById("barcode-scanner-modal");
+const scannerStatus = document.getElementById("scanner-status");
+let html5QrCode;
+
+if (openScannerBtn && closeScannerBtn && scannerModal) {
+  // 1. Open modal and start camera when "📷 Scan" is clicked
+  openScannerBtn.addEventListener("click", () => {
+    scannerModal.style.display = "block";
+    scannerStatus.textContent = "Point your camera at a UPC or EAN barcode.";
+
+    html5QrCode = new Html5Qrcode("barcode-reader");
+    html5QrCode.start(
+      { facingMode: "environment" },
+      { fps: 10, qrbox: { width: 250, height: 150 } },
+      async (barcode) => {
+        scannerStatus.textContent = `Scanned ${barcode}. Looking up product...`;
+        await stopScanner();
+
+        // 2. Fetch food info from Open Food Facts API
+        try {
+          const res = await fetch(`https://openfoodfacts.org{barcode}.json`);
+          const data = await res.json();
+
+          if (data.status === 1 && data.product) {
+            const name = data.product.product_name || `Scanned Item (${barcode})`;
+            const kcal = Math.round(
+              data.product.nutriments?.["energy-kcal_serving"] ||
+              data.product.nutriments?.["energy-kcal_100g"] ||
+              0
+            );
+
+            // 3. Populate your existing inputs
+            document.getElementById("meal-desc").value = name;
+            document.getElementById("meal-cals").value = kcal || "";
+          } else {
+            document.getElementById("meal-desc").value = `Barcode: ${barcode}`;
+          }
+        } catch (err) {
+          document.getElementById("meal-desc").value = `Barcode: ${barcode}`;
+        }
+
+        scannerModal.style.display = "none";
+      }
+    ).catch((err) => {
+      scannerStatus.textContent = "Camera access denied or unavailable.";
+    });
+  });
+
+  // Close modal helper
+  async function stopScanner() {
+    if (html5QrCode && html5QrCode.isScanning) {
+      await html5QrCode.stop();
+    }
+  }
+
+  closeScannerBtn.addEventListener("click", async () => {
+    await stopScanner();
+    scannerModal.style.display = "none";
+  });
+}
