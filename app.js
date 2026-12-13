@@ -1592,7 +1592,8 @@ if (openScannerBtn && closeScannerBtn && scannerModal) {
 
         // 2. Fetch food info from Open Food Facts API
         try {
-          const res = await fetch(`https://openfoodfacts.org{barcode}.json`);
+          const apiBase = "https://world." + "openfoodfacts.org" + "/api/v0/product/";
+          const res = await fetch(`${apiBase}${barcode}.json`);
           const data = await res.json();
 
           if (data.status === 1 && data.product) {
