@@ -1570,7 +1570,7 @@ function updateAppIconBadge() {
 // ==========================================
 // BARCODE SCANNER INTEGRATION
 // ==========================================
-  const openScannerBtn = document.getElementById("open-scanner-btn");
+ const openScannerBtn = document.getElementById("open-scanner-btn");
 const closeScannerBtn = document.getElementById("close-scanner-btn");
 const scannerModal = document.getElementById("barcode-scanner-modal");
 const scannerStatus = document.getElementById("scanner-status");
@@ -1583,7 +1583,161 @@ if (openScannerBtn && closeScannerBtn && scannerModal) {
     }
   }
 
-    // 2b. Decode barcode from native iPhone camera photo (downscaled on canvas for crisp UPC reading)
+  // Helper to query Open Food Facts first, then fall back to UPCitemdb for Canadian/North American items
+  async function lookupBarcodeProduct(barcode) {
+    const candidates = barcode.length === 12 ? [barcode, "0" + barcode] : [barcode];
+
+    // 1. Primary Database: Open Food Facts
+    const offDomain = "world." + "openfoodfacts.org";
+    const offPath = "/api/v0/product/";
+
+    for (const code of candidates) {
+      try {
+        const res = await fetch(`https://${offDomain}${offPath}${code}.json`);
+        if (res.ok) {
+          const data = await res.json();
+          if (data.status === 1 && data.product) {
+            return {
+              name: data.product.product_name || data.product.product_name_en || `Scanned Item (${barcode})`,
+              kcal: Math.round(
+                data.product.nutriments?.["energy-kcal_serving"] ||
+                data.product.nutriments?.["energy-kcal_100g"] ||
+                0
+              )
+            };
+          }
+        }
+      } catch (e) {}
+    }
+
+    // 2. Backup Database: UPCitemdb (stronger coverage for Canadian/US retail UPCs)
+    try {
+      const upcDomain = "api." + "upcitemdb.com";
+      const upcPath = "/prod/trial/lookup?upc=";
+      const res = await fetch(`https://${upcDomain}${upcPath}${barcode}`);
+      if (res.ok) {
+        const data = await res.json();
+        if (data.items && data.items.length > 0) {
+          return {
+            name: data.items[0].title || `Scanned Item (${barcode})`,
+            kcal: 0
+          };
+        }
+      }
+    } catch (e) {}
+
+    return null;
+  }
+
+  const onScanSuccess = async (barcode) => {
+    scannerStatus.textContent = `Found ${barcode}. Looking up product...`;
+    stopScanner();
+
+    try {
+      const product = await lookupBarcodeProduct(barcode);
+
+      if (product) {
+        document.getElementById("meal-desc").value = product.name;
+        document.getElementById("meal-cals").value = product.kcal || "";
+        scannerModal.style.display = "none";
+      } else {
+        scannerStatus.textContent = `No database match for ${barcode}. Enter details manually.`;
+        document.getElementById("meal-desc").value = `Barcode: ${barcode}`;
+        setTimeout(() => { scannerModal.style.display = "none"; }, 2000);
+      }
+    } catch (err) {
+      scannerStatus.textContent = `Lookup error: ${err.message}`;
+      document.getElementById("meal-desc").value = `Barcode: ${barcode}`;
+      setTimeout(() => { scannerModal.style.display = "none"; }, 2500);
+    }
+  };
+
+  // Helper to load ZXing dynamically
+  function loadZXingLibrary() {
+    return new Promise((resolve, reject) => {
+      if (typeof ZXing !== "undefined") {
+        resolve();
+        return;
+      }
+      const script = document.createElement("script");
+      const cdn = "https://unpkg." + "com/";
+      const pkg = "@zxing/library@0.21.3/umd/index.min.js";
+      script.src = cdn + pkg;
+      script.onload = () => resolve();
+      script.onerror = () => reject(new Error("Failed to download ZXing script."));
+      document.head.appendChild(script);
+    });
+  }
+
+  // 1. Open modal and start ZXing live camera
+  openScannerBtn.addEventListener("click", async () => {
+    scannerModal.style.display = "block";
+    scannerStatus.textContent = "Loading scanner engine...";
+
+    try {
+      await loadZXingLibrary();
+
+      const readerDiv = document.getElementById("barcode-reader");
+      readerDiv.innerHTML = '<video id="barcode-video" playsinline muted autoplay style="width: 100%; max-height: 260px; object-fit: cover; display: block;"></video>';
+
+      const hints = new Map();
+      const formats = [
+        ZXing.BarcodeFormat.UPC_A,
+        ZXing.BarcodeFormat.UPC_E,
+        ZXing.BarcodeFormat.EAN_13,
+        ZXing.BarcodeFormat.EAN_8,
+        ZXing.BarcodeFormat.CODE_128,
+        ZXing.BarcodeFormat.QR_CODE
+      ];
+      hints.set(ZXing.DecodeHintType.POSSIBLE_FORMATS, formats);
+      hints.set(ZXing.DecodeHintType.TRY_HARDER, true);
+
+      codeReader = new ZXing.BrowserMultiFormatReader(hints, 250);
+      scannerStatus.textContent = "Hold barcode horizontally ~8 inches away.";
+
+      await codeReader.decodeFromConstraints(
+        {
+          video: {
+            facingMode: "environment",
+            width: { ideal: 1280 },
+            height: { ideal: 720 }
+          }
+        },
+        "barcode-video",
+        (result, err) => {
+          if (result) {
+            onScanSuccess(result.getText());
+          }
+        }
+      );
+    } catch (err) {
+      scannerStatus.textContent = `Camera error: ${err?.message || err}`;
+    }
+  });
+
+  // 2a. Manual barcode Lookup button inside modal
+  const manualBarcodeBtn = document.getElementById("manual-barcode-btn");
+  const manualBarcodeInput = document.getElementById("manual-barcode-input");
+
+  if (manualBarcodeBtn && manualBarcodeInput) {
+    manualBarcodeBtn.addEventListener("click", async (e) => {
+      e.preventDefault();
+      const code = manualBarcodeInput.value.trim();
+      if (code) {
+        await onScanSuccess(code);
+        manualBarcodeInput.value = "";
+      }
+    });
+
+    manualBarcodeInput.addEventListener("keydown", (e) => {
+      if (e.key === "Enter") {
+        e.preventDefault();
+        manualBarcodeBtn.click();
+      }
+    });
+  }
+
+  // 2b. Decode barcode from native iPhone camera photo
   const barcodePhotoInput = document.getElementById("barcode-photo-input");
   if (barcodePhotoInput) {
     barcodePhotoInput.addEventListener("change", async (e) => {
@@ -1601,7 +1755,7 @@ if (openScannerBtn && closeScannerBtn && scannerModal) {
         img.src = imgUrl;
         await img.decode();
 
-        // Resize huge 12MP iPhone photo down to 1000px wide so ZXing reads thin UPC bars cleanly
+        // Resize 12MP iPhone photo down to 1000px wide so ZXing reads thin UPC bars cleanly
         const maxWidth = 1000;
         const scale = Math.min(1, maxWidth / img.width);
         const canvas = document.createElement("canvas");
@@ -1613,7 +1767,6 @@ if (openScannerBtn && closeScannerBtn && scannerModal) {
         ctx.drawImage(img, 0, 0, canvas.width, canvas.height);
         URL.revokeObjectURL(imgUrl);
 
-        // Convert resized canvas into a clean image for ZXing
         const resizedImg = new Image();
         resizedImg.src = canvas.toDataURL("image/jpeg", 0.92);
         await resizedImg.decode();
@@ -1636,3 +1789,10 @@ if (openScannerBtn && closeScannerBtn && scannerModal) {
       }
     });
   }
+
+  // 3. Close modal button
+  closeScannerBtn.addEventListener("click", () => {
+    stopScanner();
+    scannerModal.style.display = "none";
+  });
+}
