@@ -1600,7 +1600,16 @@ if (openScannerBtn && closeScannerBtn && scannerModal) {
 
   async function lookupBarcodeProduct(barcode) {
     const cleanCode = barcode.replace(/\D/g, "");
-    const candidates = cleanCode.length === 12 ? [cleanCode, "0" + cleanCode] : [cleanCode];
+    const candidates = new Set([cleanCode]);
+
+    // If 12-digit UPC-A, also check 13-digit EAN-13 with leading "0"
+    if (cleanCode.length === 12) {
+      candidates.add("0" + cleanCode);
+    }
+    // If 13-digit EAN-13 starting with "0", also check 12-digit UPC-A without leading "0"
+    if (cleanCode.length === 13 && cleanCode.startsWith("0")) {
+      candidates.add(cleanCode.slice(1));
+    }
 
     const offDomain = "world." + "openfoodfacts.org";
     const offPath = "/api/v2/product/";
@@ -1628,6 +1637,7 @@ if (openScannerBtn && closeScannerBtn && scannerModal) {
     }
     return null;
   }
+
 
   const onScanSuccess = async (barcode) => {
     scannerStatus.textContent = `Found ${barcode}. Looking up nutrition...`;
