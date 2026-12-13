@@ -1717,6 +1717,43 @@ if (openScannerBtn && closeScannerBtn && scannerModal) {
       }
     });
   }
+  // 2b. Decode barcode from native iPhone camera photo
+  const barcodePhotoInput = document.getElementById("barcode-photo-input");
+  if (barcodePhotoInput) {
+    barcodePhotoInput.addEventListener("change", async (e) => {
+      const file = e.target.files?.[0];
+      if (!file) return;
+
+      scannerStatus.textContent = "Reading barcode from photo...";
+      stopScanner();
+
+      try {
+        await loadZXingLibrary();
+
+        const hints = new Map();
+        hints.set(ZXing.DecodeHintType.TRY_HARDER, true);
+        const imgReader = new ZXing.BrowserMultiFormatReader(hints);
+
+        const imgUrl = URL.createObjectURL(file);
+        const img = new Image();
+        img.src = imgUrl;
+        await img.decode();
+
+        const result = await imgReader.decodeFromImageElement(img);
+        URL.revokeObjectURL(imgUrl);
+
+        if (result) {
+          await onScanSuccess(result.getText());
+        } else {
+          scannerStatus.textContent = "Could not read barcode in photo. Try closer/brighter light.";
+        }
+      } catch (err) {
+        scannerStatus.textContent = "No barcode detected in photo. Try again or type the numbers below.";
+      } finally {
+        barcodePhotoInput.value = "";
+      }
+    });
+  }
 
   // 3. Close modal button
   closeScannerBtn.addEventListener("click", () => {
