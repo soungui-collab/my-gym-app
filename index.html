@@ -710,6 +710,14 @@
 
     <!-- Status feedback for user -->
     <p id="scanner-status" style="margin-top: 12px; font-size: 0.9rem; color: #c5c6c7; text-align: center;">
+          <!-- Native iPhone Camera Photo Fallback (Best for 1D UPC/EAN Barcodes) -->
+    <div style="margin-top: 12px; text-align: center;">
+      <label for="barcode-photo-input" class="action-btn" style="display: inline-block; width: 100%; padding: 10px 14px; background: #1f2833; border: 1px solid #45f3ff; color: #45f3ff; border-radius: 8px; cursor: pointer; font-weight: 600; box-sizing: border-box;">
+        📸 Snap Photo of Barcode (iPhone)
+      </label>
+      <input type="file" id="barcode-photo-input" accept="image/*" capture="environment" style="display: none;">
+    </div>
+
       Point your camera at a UPC or EAN barcode.
     </p>
     <!-- Manual Barcode Fallback -->
