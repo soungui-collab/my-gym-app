@@ -1683,21 +1683,17 @@ if (openScannerBtn && closeScannerBtn && scannerModal) {
           scannerStatus.textContent = `Camera error: ${err.message || err}`;
           return;
         }
-        Quagga.start();
+                Quagga.start();
+        readerDiv.querySelectorAll("video, canvas").forEach((el) => {
+          el.style.position = "absolute";
+          el.style.top = "0";
+          el.style.left = "0";
+          el.style.width = "100%";
+          el.style.height = "210px";
+          el.style.objectFit = "cover";
+        });
         scannerStatus.textContent = "Hold barcode steady inside the frame.";
       });
-
-      Quagga.offDetected();
-      Quagga.onDetected((data) => {
-        const code = data?.codeResult?.code;
-        if (code) {
-          onScanSuccess(code);
-        }
-      });
-    } catch (err) {
-      scannerStatus.textContent = `Scanner error: ${err?.message || err}`;
-    }
-  });
 
   // 2a. Manual barcode Lookup button inside modal
   const manualBarcodeBtn = document.getElementById("manual-barcode-btn");
