@@ -36,12 +36,14 @@ self.addEventListener('activate', (event) => {
 
 self.addEventListener('fetch', (event) => {
   // Always bypass cache for non-GET requests, Google Apps Script, UNPKG CDN, and Open Food Facts API
-  if (
+    if (
     event.request.method !== 'GET' ||
     event.request.url.includes('https://google.com') ||
     event.request.url.includes('googleusercontent.com') ||
     event.request.url.includes('unpkg.com') ||
-    event.request.url.includes('openfoodfacts.org')
+    event.request.url.includes('jsdelivr.net') ||
+    event.request.url.includes('openfoodfacts.org') ||
+    event.request.url.includes('upcitemdb.com')
   ) {
     return;
   }
