@@ -1780,9 +1780,10 @@ if (openScannerBtn && closeScannerBtn && scannerModal) {
   });
 }
 // ==========================================
-// VERTICAL JUMP HANG-TIME ANALYZER
+// VERTICAL JUMP HANG-TIME ANALYZER (LIVE + UPLOAD + LOCALSTORAGE)
 // ==========================================
 (function initVerticalJumpAnalyzer() {
+  const cameraInput = document.getElementById("vj-camera-input");
   const videoInput = document.getElementById("vj-video-input");
   const fpsSelect = document.getElementById("vj-fps-select");
   const playerWrapper = document.getElementById("vj-player-wrapper");
@@ -1796,14 +1797,96 @@ if (openScannerBtn && closeScannerBtn && scannerModal) {
   const resultIn = document.getElementById("vj-result-in");
   const resultCm = document.getElementById("vj-result-cm");
   const hangTimeEl = document.getElementById("vj-hang-time");
+  const prBadge = document.getElementById("vj-pr-badge");
   const saveBtn = document.getElementById("vj-save-btn");
   const logList = document.getElementById("vj-log-list");
 
-  if (!videoInput || !video) return;
+  if (!video || !logList) return;
 
+  const STORAGE_KEY = "gymAppVerticalJumps";
   let takeoffTime = null;
   let landingTime = null;
-  let latestInches = 0;
+  let latestJump = null;
+
+  function getSavedJumps() {
+    try {
+      return JSON.parse(localStorage.getItem(STORAGE_KEY)) || [];
+    } catch (e) {
+      return [];
+    }
+  }
+
+  function saveJumpsToStorage(jumps) {
+    localStorage.setItem(STORAGE_KEY, JSON.stringify(jumps));
+  }
+
+  function renderJumpHistory() {
+    const jumps = getSavedJumps();
+    logList.innerHTML = "";
+
+    if (jumps.length === 0) {
+      prBadge.textContent = "PR: --";
+      return;
+    }
+
+    const maxIn = Math.max(...jumps.map((j) => j.inches));
+    prBadge.textContent = `PR: ${maxIn.toFixed(1)} in`;
+
+    jumps.forEach((jump) => {
+      const isPR = jump.inches === maxIn;
+      const row = document.createElement("div");
+      row.style.cssText = "display: flex; justify-content: space-between; align-items: center; padding: 8px 10px; background: #0b0c10; border-radius: 6px; margin-bottom: 6px; font-size: 0.85rem; border: 1px solid #45f3ff22;";
+      row.innerHTML = `
+        <div>
+          <span>🚀 <strong>${jump.inches.toFixed(1)} in</strong> (${jump.cm.toFixed(1)} cm)</span>
+          ${isPR ? '<span style="margin-left: 6px; padding: 2px 6px; background: #45f3ff22; color: #45f3ff; border-radius: 4px; font-size: 0.7rem; font-weight: bold;">PR</span>' : ""}
+          <span style="display: block; font-size: 0.75rem; color: var(--text-muted);">${jump.date} • ${jump.hangTime.toFixed(3)}s</span>
+        </div>
+        <button type="button" data-id="${jump.id}" class="vj-delete-btn" style="background: transparent; border: none; color: #ff6b6b; font-size: 1rem; cursor: pointer; padding: 4px 8px;">&times;</button>
+      `;
+      logList.appendChild(row);
+    });
+
+    logList.querySelectorAll(".vj-delete-btn").forEach((btn) => {
+      btn.addEventListener("click", () => {
+        const id = Number(btn.getAttribute("data-id"));
+        const updated = getSavedJumps().filter((j) => j.id !== id);
+        saveJumpsToStorage(updated);
+        renderJumpHistory();
+      });
+    });
+  }
+
+  function loadVideoFile(file) {
+    if (!file) return;
+    if (video.src) {
+      URL.revokeObjectURL(video.src);
+    }
+    video.src = URL.createObjectURL(file);
+    playerWrapper.style.display = "block";
+    takeoffTime = null;
+    landingTime = null;
+    latestJump = null;
+    takeoffLabel.textContent = "--";
+    landingLabel.textContent = "--";
+    hangTimeEl.textContent = "0.000 s";
+    resultIn.textContent = "0.0";
+    resultCm.textContent = "(0.0 cm)";
+  }
+
+  if (cameraInput) {
+    cameraInput.addEventListener("change", (e) => {
+      loadVideoFile(e.target.files?.[0]);
+      cameraInput.value = "";
+    });
+  }
+
+  if (videoInput) {
+    videoInput.addEventListener("change", (e) => {
+      loadVideoFile(e.target.files?.[0]);
+      videoInput.value = "";
+    });
+  }
 
   function calculateJump() {
     if (takeoffTime === null || landingTime === null) return;
@@ -1812,27 +1895,18 @@ if (openScannerBtn && closeScannerBtn && scannerModal) {
     const cm = meters * 100;
     const inches = meters * 39.3701;
 
-    latestInches = inches;
+    latestJump = {
+      id: Date.now(),
+      inches: Number(inches.toFixed(1)),
+      cm: Number(cm.toFixed(1)),
+      hangTime: Number(t.toFixed(3)),
+      date: new Date().toLocaleDateString()
+    };
+
     hangTimeEl.textContent = `${t.toFixed(3)} s`;
     resultIn.textContent = inches.toFixed(1);
     resultCm.textContent = `(${cm.toFixed(1)} cm)`;
   }
-
-  videoInput.addEventListener("change", (e) => {
-    const file = e.target.files?.[0];
-    if (!file) return;
-
-    video.src = URL.createObjectURL(file);
-    playerWrapper.style.display = "block";
-    takeoffTime = null;
-    landingTime = null;
-    latestInches = 0;
-    takeoffLabel.textContent = "--";
-    landingLabel.textContent = "--";
-    hangTimeEl.textContent = "0.000 s";
-    resultIn.textContent = "0.0";
-    resultCm.textContent = "(0.0 cm)";
-  });
 
   function stepFrame(direction) {
     video.pause();
@@ -1859,11 +1933,13 @@ if (openScannerBtn && closeScannerBtn && scannerModal) {
   });
 
   saveBtn.addEventListener("click", () => {
-    if (latestInches <= 0) return;
-    const entry = document.createElement("div");
-    entry.style.cssText = "display: flex; justify-content: space-between; padding: 8px 10px; background: #0b0c10; border-radius: 6px; margin-bottom: 6px; font-size: 0.85rem; border: 1px solid #45f3ff22;";
-    const dateStr = new Date().toLocaleDateString();
-    entry.innerHTML = `<span>🚀 <strong>${latestInches.toFixed(1)} in</strong> (${(latestInches * 2.54).toFixed(1)} cm)</span><span style="color: var(--text-muted);">${dateStr}</span>`;
-    logList.prepend(entry);
+    if (!latestJump || latestJump.inches <= 0) return;
+    const jumps = getSavedJumps();
+    jumps.unshift(latestJump);
+    saveJumpsToStorage(jumps);
+    renderJumpHistory();
   });
+
+  // Load saved jumps immediately on page open
+  renderJumpHistory();
 })();
