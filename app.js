@@ -1652,147 +1652,143 @@ if (openScannerBtn && closeScannerBtn && scannerModal) {
     }
   };
 
-  // Helper to load ZXing dynamically
-  function loadZXingLibrary() {
+    // Helper to load Quagga2 (specialized 1D UPC/EAN grocery barcode scanner)
+  function loadQuaggaLibrary() {
     return new Promise((resolve, reject) => {
-      if (typeof ZXing !== "undefined") {
+      if (typeof Quagga !== "undefined") {
         resolve();
         return;
       }
       const script = document.createElement("script");
-      const cdn = "https://unpkg." + "com/";
-      const pkg = "@zxing/library@0.21.3/umd/index.min.js";
+      const cdn = "https://cdn." + "jsdelivr.net/npm/";
+      const pkg = "@ericblade/quagga2@1.8.4/dist/quagga.min.js";
       script.src = cdn + pkg;
       script.onload = () => resolve();
-      script.onerror = () => reject(new Error("Failed to download ZXing script."));
+      script.onerror = () => reject(new Error("Failed to download barcode engine."));
       document.head.appendChild(script);
     });
   }
 
-  // 1. Open modal and start ZXing live camera
-  openScannerBtn.addEventListener("click", async () => {
-    scannerModal.style.display = "block";
-    scannerStatus.textContent = "Loading scanner engine...";
+  // Updated stopScanner for Quagga2
+  function stopScanner() {
+    if (typeof Quagga !== "undefined") {
+      try { Quagga.stop(); } catch (e) {}
+    }
+  }
 
-    try {
-      await loadZXingLibrary();
+  // Updated Open Food Facts v2 + 12/13-digit Canadian UPC lookup
+  async function lookupBarcodeProduct(barcode) {
+    const cleanCode = barcode.replace(/\D/g, "");
+    const candidates = cleanCode.length === 12 ? [cleanCode, "0" + cleanCode] : [cleanCode];
 
-      const readerDiv = document.getElementById("barcode-reader");
-      readerDiv.innerHTML = '<video id="barcode-video" playsinline muted autoplay style="width: 100%; max-height: 260px; object-fit: cover; display: block;"></video>';
+    const offDomain = "world." + "openfoodfacts.org";
+    const offPath = "/api/v2/product/";
 
-      const hints = new Map();
-      const formats = [
-        ZXing.BarcodeFormat.UPC_A,
-        ZXing.BarcodeFormat.UPC_E,
-        ZXing.BarcodeFormat.EAN_13,
-        ZXing.BarcodeFormat.EAN_8,
-        ZXing.BarcodeFormat.CODE_128,
-        ZXing.BarcodeFormat.QR_CODE
-      ];
-      hints.set(ZXing.DecodeHintType.POSSIBLE_FORMATS, formats);
-      hints.set(ZXing.DecodeHintType.TRY_HARDER, true);
-
-      codeReader = new ZXing.BrowserMultiFormatReader(hints, 250);
-      scannerStatus.textContent = "Hold barcode horizontally ~8 inches away.";
-
-      await codeReader.decodeFromConstraints(
-        {
-          video: {
-            facingMode: "environment",
-            width: { ideal: 1280 },
-            height: { ideal: 720 }
-          }
-        },
-        "barcode-video",
-        (result, err) => {
-          if (result) {
-            onScanSuccess(result.getText());
+    for (const code of candidates) {
+      try {
+        const res = await fetch(`https://${offDomain}${offPath}${code}.json`);
+        if (res.ok) {
+          const data = await res.json();
+          if (data.status === 1 && data.product) {
+            const p = data.product;
+            const brand = p.brands ? `${p.brands.split(",")[0]} ` : "";
+            const title = p.product_name || p.product_name_en || p.generic_name || `Scanned Item (${cleanCode})`;
+            return {
+              name: `${brand}${title}`.trim(),
+              kcal: Math.round(
+                p.nutriments?.["energy-kcal_serving"] ||
+                p.nutriments?.["energy-kcal_100g"] ||
+                0
+              )
+            };
           }
         }
-      );
+      } catch (e) {}
+    }
+    return null;
+  }
+
+  // 1. Live Camera Scan using Quagga2
+  openScannerBtn.addEventListener("click", async () => {
+    scannerModal.style.display = "block";
+    scannerStatus.textContent = "Loading UPC scanner...";
+
+    try {
+      await loadQuaggaLibrary();
+
+      const readerDiv = document.getElementById("barcode-reader");
+      readerDiv.innerHTML = "";
+
+      Quagga.init({
+        inputStream: {
+          name: "Live",
+          type: "LiveStream",
+          target: readerDiv,
+          constraints: {
+            facingMode: "environment",
+            width: { min: 640, ideal: 1280 },
+            height: { min: 480, ideal: 720 }
+          }
+        },
+        decoder: {
+          readers: ["upc_reader", "upc_e_reader", "ean_reader", "ean_8_reader"]
+        },
+        locate: true
+      }, (err) => {
+        if (err) {
+          scannerStatus.textContent = `Camera error: ${err.message || err}`;
+          return;
+        }
+        Quagga.start();
+        scannerStatus.textContent = "Hold barcode steady inside the frame.";
+      });
+
+      Quagga.offDetected();
+      Quagga.onDetected((data) => {
+        const code = data?.codeResult?.code;
+        if (code) {
+          onScanSuccess(code);
+        }
+      });
     } catch (err) {
-      scannerStatus.textContent = `Camera error: ${err?.message || err}`;
+      scannerStatus.textContent = `Scanner error: ${err?.message || err}`;
     }
   });
 
-  // 2a. Manual barcode Lookup button inside modal
-  const manualBarcodeBtn = document.getElementById("manual-barcode-btn");
-  const manualBarcodeInput = document.getElementById("manual-barcode-input");
-
-  if (manualBarcodeBtn && manualBarcodeInput) {
-    manualBarcodeBtn.addEventListener("click", async (e) => {
-      e.preventDefault();
-      const code = manualBarcodeInput.value.trim();
-      if (code) {
-        await onScanSuccess(code);
-        manualBarcodeInput.value = "";
-      }
-    });
-
-    manualBarcodeInput.addEventListener("keydown", (e) => {
-      if (e.key === "Enter") {
-        e.preventDefault();
-        manualBarcodeBtn.click();
-      }
-    });
-  }
-
-  // 2b. Decode barcode from native iPhone camera photo
+  // 2b. Native iPhone Camera Photo Decoder using Quagga2
   const barcodePhotoInput = document.getElementById("barcode-photo-input");
   if (barcodePhotoInput) {
     barcodePhotoInput.addEventListener("change", async (e) => {
       const file = e.target.files?.[0];
       if (!file) return;
 
-      scannerStatus.textContent = "Processing photo...";
+      scannerStatus.textContent = "Scanning photo for UPC bars...";
       stopScanner();
 
       try {
-        await loadZXingLibrary();
-
+        await loadQuaggaLibrary();
         const imgUrl = URL.createObjectURL(file);
-        const img = new Image();
-        img.src = imgUrl;
-        await img.decode();
 
-        // Resize 12MP iPhone photo down to 1000px wide so ZXing reads thin UPC bars cleanly
-        const maxWidth = 1000;
-        const scale = Math.min(1, maxWidth / img.width);
-        const canvas = document.createElement("canvas");
-        canvas.width = Math.round(img.width * scale);
-        canvas.height = Math.round(img.height * scale);
-
-        const ctx = canvas.getContext("2d");
-        ctx.filter = "contrast(1.25) grayscale(1)";
-        ctx.drawImage(img, 0, 0, canvas.width, canvas.height);
-        URL.revokeObjectURL(imgUrl);
-
-        const resizedImg = new Image();
-        resizedImg.src = canvas.toDataURL("image/jpeg", 0.92);
-        await resizedImg.decode();
-
-        const hints = new Map();
-        hints.set(ZXing.DecodeHintType.TRY_HARDER, true);
-        const imgReader = new ZXing.BrowserMultiFormatReader(hints);
-
-        const result = await imgReader.decodeFromImageElement(resizedImg);
-
-        if (result) {
-          await onScanSuccess(result.getText());
-        } else {
-          scannerStatus.textContent = "No barcode detected. Crop closer to the barcode lines and try again.";
-        }
+        Quagga.decodeSingle({
+          src: imgUrl,
+          numOfWorkers: 0,
+          inputStream: { size: 1280 },
+          decoder: {
+            readers: ["upc_reader", "upc_e_reader", "ean_reader", "ean_8_reader"]
+          },
+          locate: true
+        }, async (result) => {
+          URL.revokeObjectURL(imgUrl);
+          if (result && result.codeResult && result.codeResult.code) {
+            await onScanSuccess(result.codeResult.code);
+          } else {
+            scannerStatus.textContent = "Could not read barcode from photo. Try holding further back so it isn't blurry.";
+          }
+        });
       } catch (err) {
-        scannerStatus.textContent = "No barcode detected in photo. Try zooming in closer on the barcode.";
+        scannerStatus.textContent = "Photo scan failed. Please type the barcode number below.";
       } finally {
         barcodePhotoInput.value = "";
       }
     });
   }
-
-  // 3. Close modal button
-  closeScannerBtn.addEventListener("click", () => {
-    stopScanner();
-    scannerModal.style.display = "none";
-  });
-}
