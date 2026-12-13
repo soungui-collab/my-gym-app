@@ -1574,85 +1574,14 @@ function updateAppIconBadge() {
 const closeScannerBtn = document.getElementById("close-scanner-btn");
 const scannerModal = document.getElementById("barcode-scanner-modal");
 const scannerStatus = document.getElementById("scanner-status");
-let codeReader = null;
 
 if (openScannerBtn && closeScannerBtn && scannerModal) {
   function stopScanner() {
-    if (codeReader) {
-      codeReader.reset();
+    if (typeof Quagga !== "undefined") {
+      try { Quagga.stop(); } catch (e) {}
     }
   }
 
-  // Helper to query Open Food Facts first, then fall back to UPCitemdb for Canadian/North American items
-  async function lookupBarcodeProduct(barcode) {
-    const candidates = barcode.length === 12 ? [barcode, "0" + barcode] : [barcode];
-
-    // 1. Primary Database: Open Food Facts
-    const offDomain = "world." + "openfoodfacts.org";
-    const offPath = "/api/v0/product/";
-
-    for (const code of candidates) {
-      try {
-        const res = await fetch(`https://${offDomain}${offPath}${code}.json`);
-        if (res.ok) {
-          const data = await res.json();
-          if (data.status === 1 && data.product) {
-            return {
-              name: data.product.product_name || data.product.product_name_en || `Scanned Item (${barcode})`,
-              kcal: Math.round(
-                data.product.nutriments?.["energy-kcal_serving"] ||
-                data.product.nutriments?.["energy-kcal_100g"] ||
-                0
-              )
-            };
-          }
-        }
-      } catch (e) {}
-    }
-
-    // 2. Backup Database: UPCitemdb (stronger coverage for Canadian/US retail UPCs)
-    try {
-      const upcDomain = "api." + "upcitemdb.com";
-      const upcPath = "/prod/trial/lookup?upc=";
-      const res = await fetch(`https://${upcDomain}${upcPath}${barcode}`);
-      if (res.ok) {
-        const data = await res.json();
-        if (data.items && data.items.length > 0) {
-          return {
-            name: data.items[0].title || `Scanned Item (${barcode})`,
-            kcal: 0
-          };
-        }
-      }
-    } catch (e) {}
-
-    return null;
-  }
-
-  const onScanSuccess = async (barcode) => {
-    scannerStatus.textContent = `Found ${barcode}. Looking up product...`;
-    stopScanner();
-
-    try {
-      const product = await lookupBarcodeProduct(barcode);
-
-      if (product) {
-        document.getElementById("meal-desc").value = product.name;
-        document.getElementById("meal-cals").value = product.kcal || "";
-        scannerModal.style.display = "none";
-      } else {
-        scannerStatus.textContent = `No database match for ${barcode}. Enter details manually.`;
-        document.getElementById("meal-desc").value = `Barcode: ${barcode}`;
-        setTimeout(() => { scannerModal.style.display = "none"; }, 2000);
-      }
-    } catch (err) {
-      scannerStatus.textContent = `Lookup error: ${err.message}`;
-      document.getElementById("meal-desc").value = `Barcode: ${barcode}`;
-      setTimeout(() => { scannerModal.style.display = "none"; }, 2500);
-    }
-  };
-
-    // Helper to load Quagga2 (specialized 1D UPC/EAN grocery barcode scanner)
   function loadQuaggaLibrary() {
     return new Promise((resolve, reject) => {
       if (typeof Quagga !== "undefined") {
@@ -1669,14 +1598,6 @@ if (openScannerBtn && closeScannerBtn && scannerModal) {
     });
   }
 
-  // Updated stopScanner for Quagga2
-  function stopScanner() {
-    if (typeof Quagga !== "undefined") {
-      try { Quagga.stop(); } catch (e) {}
-    }
-  }
-
-  // Updated Open Food Facts v2 + 12/13-digit Canadian UPC lookup
   async function lookupBarcodeProduct(barcode) {
     const cleanCode = barcode.replace(/\D/g, "");
     const candidates = cleanCode.length === 12 ? [cleanCode, "0" + cleanCode] : [cleanCode];
@@ -1707,6 +1628,29 @@ if (openScannerBtn && closeScannerBtn && scannerModal) {
     }
     return null;
   }
+
+  const onScanSuccess = async (barcode) => {
+    scannerStatus.textContent = `Found ${barcode}. Looking up nutrition...`;
+    stopScanner();
+
+    try {
+      const product = await lookupBarcodeProduct(barcode);
+
+      if (product) {
+        document.getElementById("meal-desc").value = product.name;
+        document.getElementById("meal-cals").value = product.kcal || "";
+        scannerModal.style.display = "none";
+      } else {
+        scannerStatus.textContent = `No database match for ${barcode}. Enter details manually.`;
+        document.getElementById("meal-desc").value = `Barcode: ${barcode}`;
+        setTimeout(() => { scannerModal.style.display = "none"; }, 2000);
+      }
+    } catch (err) {
+      scannerStatus.textContent = `Lookup error: ${err.message}`;
+      document.getElementById("meal-desc").value = `Barcode: ${barcode}`;
+      setTimeout(() => { scannerModal.style.display = "none"; }, 2500);
+    }
+  };
 
   // 1. Live Camera Scan using Quagga2
   openScannerBtn.addEventListener("click", async () => {
@@ -1755,6 +1699,28 @@ if (openScannerBtn && closeScannerBtn && scannerModal) {
     }
   });
 
+  // 2a. Manual barcode Lookup button inside modal
+  const manualBarcodeBtn = document.getElementById("manual-barcode-btn");
+  const manualBarcodeInput = document.getElementById("manual-barcode-input");
+
+  if (manualBarcodeBtn && manualBarcodeInput) {
+    manualBarcodeBtn.addEventListener("click", async (e) => {
+      e.preventDefault();
+      const code = manualBarcodeInput.value.trim();
+      if (code) {
+        await onScanSuccess(code);
+        manualBarcodeInput.value = "";
+      }
+    });
+
+    manualBarcodeInput.addEventListener("keydown", (e) => {
+      if (e.key === "Enter") {
+        e.preventDefault();
+        manualBarcodeBtn.click();
+      }
+    });
+  }
+
   // 2b. Native iPhone Camera Photo Decoder using Quagga2
   const barcodePhotoInput = document.getElementById("barcode-photo-input");
   if (barcodePhotoInput) {
@@ -1792,3 +1758,10 @@ if (openScannerBtn && closeScannerBtn && scannerModal) {
       }
     });
   }
+
+  // 3. Close modal button
+  closeScannerBtn.addEventListener("click", () => {
+    stopScanner();
+    scannerModal.style.display = "none";
+  });
+}
