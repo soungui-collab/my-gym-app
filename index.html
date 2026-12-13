@@ -694,23 +694,42 @@
       <input type="text" id="dm-message-input" placeholder="Write a direct message..." required style="flex: 1; padding: 12px; border: 1px solid #45f3ff33; background-color: #0b0c10; color: #ffffff; border-radius: 8px; font-size: 0.95rem;">
       <button type="submit" id="dm-send-btn" class="action-btn" style="width: auto; padding: 12px 20px; font-weight: 600;">Send</button>
     </form>
-
   </div>
 </div>
+
+<!-- 3. Barcode Scanner Modal (Now completely separate from DM Modal) -->
+<div id="barcode-scanner-modal" class="modal" style="display: none; position: fixed; inset: 0; background: rgba(11, 12, 16, 0.92); z-index: 1000; padding: 20px;">
+  <div class="modal-content" style="background: #1f2833; border: 1px solid #45f3ff; border-radius: 12px; max-width: 420px; margin: 40px auto; padding: 20px; color: #ffffff;">
+    <div style="display: flex; justify-content: space-between; align-items: center; margin-bottom: 12px;">
+      <h3 style="margin: 0; color: #45f3ff;">Scan Food Barcode</h3>
+      <button type="button" id="close-scanner-btn" style="background: transparent; border: none; color: #ffffff; font-size: 1.4rem; cursor: pointer;">&times;</button>
+    </div>
+
+    <!-- Camera viewport rendered by html5-qrcode -->
+    <div id="barcode-reader" style="width: 100%; border-radius: 8px; overflow: hidden; background: #0b0c10;"></div>
+
+    <!-- Status feedback for user -->
+    <p id="scanner-status" style="margin-top: 12px; font-size: 0.9rem; color: #c5c6c7; text-align: center;">
+      Point your camera at a UPC or EAN barcode.
+    </p>
+  </div>
+</div>
+
+<!-- 1. Add html5-qrcode library before app.js -->
 <script src="https://unpkg.com" type="text/javascript"></script>
-  <!-- 🔑 THE CRITICAL HOOKS THAT TELL THE BROWSER TO CLOSE SECURELY -->
-  <script src="app.js"></script>
+<!-- 🔑 THE CRITICAL HOOKS THAT TELL THE BROWSER TO CLOSE SECURELY -->
+<script src="app.js"></script>
 
-    <script>
-    if ('serviceWorker' in navigator) {
-      window.addEventListener('load', () => {
-        navigator.serviceWorker.register('/my-gym-app/sw.js')
-          .then(reg => console.log('Service Worker registered:', reg.scope))
-          .catch(err => console.warn('Service Worker failed:', err));
-      });
-    }
-  </script>
+<script>
+  if ('serviceWorker' in navigator) {
+    window.addEventListener('load', () => {
+      navigator.serviceWorker.register('/my-gym-app/sw.js')
+        .then(reg => console.log('Service Worker registered:', reg.scope))
+        .catch(err => console.warn('Service Worker failed:', err));
+    });
+  }
+</script>
 
-  
 </body>
 </html>
+
