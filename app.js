@@ -1577,48 +1577,66 @@ const scannerStatus = document.getElementById("scanner-status");
 let html5QrCode;
 
 if (openScannerBtn && closeScannerBtn && scannerModal) {
-  // 1. Open modal and start camera when "📷 Scan" is clicked
-  openScannerBtn.addEventListener("click", () => {
+  openScannerBtn.addEventListener("click", async () => {
     scannerModal.style.display = "block";
-    scannerStatus.textContent = "Point your camera at a UPC or EAN barcode.";
+    scannerStatus.textContent = "Requesting camera access...";
 
-    html5QrCode = new Html5Qrcode("barcode-reader");
-    html5QrCode.start(
-      { facingMode: "environment" },
-      { fps: 10, qrbox: { width: 250, height: 150 } },
-      async (barcode) => {
-        scannerStatus.textContent = `Scanned ${barcode}. Looking up product...`;
-        await stopScanner();
+    try {
+      if (typeof Html5Qrcode === "undefined") {
+        scannerStatus.textContent = "Error: html5-qrcode library not loaded. Check index.html script tag.";
+        return;
+      }
 
-        // 2. Fetch food info from Open Food Facts API
-        try {
-          const apiBase = "https://world." + "openfoodfacts.org" + "/api/v0/product/";
-          const res = await fetch(`${apiBase}${barcode}.json`);
-          const data = await res.json();
+      html5QrCode = new Html5Qrcode("barcode-reader");
 
-          if (data.status === 1 && data.product) {
-            const name = data.product.product_name || `Scanned Item (${barcode})`;
-            const kcal = Math.round(
-              data.product.nutriments?.["energy-kcal_serving"] ||
-              data.product.nutriments?.["energy-kcal_100g"] ||
-              0
-            );
+      // Automatically pick rear camera on phones, or default webcam on desktop
+      const devices = await Html5Qrcode.getCameras();
+      if (!devices || devices.length === 0) {
+        scannerStatus.textContent = "No camera found on this device.";
+        return;
+      }
 
-            // 3. Populate your existing inputs
-            document.getElementById("meal-desc").value = name;
-            document.getElementById("meal-cals").value = kcal || "";
-          } else {
+      // Prefer back camera if available, otherwise use the first camera
+      const backCamera = devices.find(d => d.label.toLowerCase().includes("back") || d.label.toLowerCase().includes("environment"));
+      const cameraId = backCamera ? backCamera.id : devices[0].id;
+
+      scannerStatus.textContent = "Point your camera at a UPC or EAN barcode.";
+
+      await html5QrCode.start(
+        cameraId,
+        { fps: 10, qrbox: { width: 250, height: 150 } },
+        async (barcode) => {
+          scannerStatus.textContent = `Scanned ${barcode}. Looking up product...`;
+          await stopScanner();
+
+          try {
+            const apiBase = "https://world." + "openfoodfacts.org" + "/api/v0/product/";
+            const res = await fetch(`${apiBase}${barcode}.json`);
+            const data = await res.json();
+
+            if (data.status === 1 && data.product) {
+              const name = data.product.product_name || `Scanned Item (${barcode})`;
+              const kcal = Math.round(
+                data.product.nutriments?.["energy-kcal_serving"] ||
+                data.product.nutriments?.["energy-kcal_100g"] ||
+                0
+              );
+
+              document.getElementById("meal-desc").value = name;
+              document.getElementById("meal-cals").value = kcal || "";
+            } else {
+              document.getElementById("meal-desc").value = `Barcode: ${barcode}`;
+            }
+          } catch (err) {
             document.getElementById("meal-desc").value = `Barcode: ${barcode}`;
           }
-        } catch (err) {
-          document.getElementById("meal-desc").value = `Barcode: ${barcode}`;
-        }
 
-        scannerModal.style.display = "none";
-      }
-    ).catch((err) => {
-      scannerStatus.textContent = "Camera access denied or unavailable.";
-    });
+          scannerModal.style.display = "none";
+        }
+      );
+    } catch (err) {
+      scannerStatus.textContent = `Camera error: ${err?.message || err}`;
+    }
   });
 
   // Close modal helper
