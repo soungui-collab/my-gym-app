@@ -1779,3 +1779,91 @@ if (openScannerBtn && closeScannerBtn && scannerModal) {
     scannerModal.style.display = "none";
   });
 }
+// ==========================================
+// VERTICAL JUMP HANG-TIME ANALYZER
+// ==========================================
+(function initVerticalJumpAnalyzer() {
+  const videoInput = document.getElementById("vj-video-input");
+  const fpsSelect = document.getElementById("vj-fps-select");
+  const playerWrapper = document.getElementById("vj-player-wrapper");
+  const video = document.getElementById("vj-video");
+  const prevBtn = document.getElementById("vj-prev-frame");
+  const nextBtn = document.getElementById("vj-next-frame");
+  const takeoffBtn = document.getElementById("vj-set-takeoff");
+  const landingBtn = document.getElementById("vj-set-landing");
+  const takeoffLabel = document.getElementById("vj-takeoff-time");
+  const landingLabel = document.getElementById("vj-landing-time");
+  const resultIn = document.getElementById("vj-result-in");
+  const resultCm = document.getElementById("vj-result-cm");
+  const hangTimeEl = document.getElementById("vj-hang-time");
+  const saveBtn = document.getElementById("vj-save-btn");
+  const logList = document.getElementById("vj-log-list");
+
+  if (!videoInput || !video) return;
+
+  let takeoffTime = null;
+  let landingTime = null;
+  let latestInches = 0;
+
+  function calculateJump() {
+    if (takeoffTime === null || landingTime === null) return;
+    const t = Math.abs(landingTime - takeoffTime);
+    const meters = 0.5 * 9.80665 * Math.pow(t / 2, 2);
+    const cm = meters * 100;
+    const inches = meters * 39.3701;
+
+    latestInches = inches;
+    hangTimeEl.textContent = `${t.toFixed(3)} s`;
+    resultIn.textContent = inches.toFixed(1);
+    resultCm.textContent = `(${cm.toFixed(1)} cm)`;
+  }
+
+  videoInput.addEventListener("change", (e) => {
+    const file = e.target.files?.[0];
+    if (!file) return;
+
+    video.src = URL.createObjectURL(file);
+    playerWrapper.style.display = "block";
+    takeoffTime = null;
+    landingTime = null;
+    latestInches = 0;
+    takeoffLabel.textContent = "--";
+    landingLabel.textContent = "--";
+    hangTimeEl.textContent = "0.000 s";
+    resultIn.textContent = "0.0";
+    resultCm.textContent = "(0.0 cm)";
+  });
+
+  function stepFrame(direction) {
+    video.pause();
+    const fps = parseFloat(fpsSelect.value) || 60;
+    const step = 1 / fps;
+    video.currentTime = Math.max(0, Math.min(video.duration || 0, video.currentTime + direction * step));
+  }
+
+  prevBtn.addEventListener("click", () => stepFrame(-1));
+  nextBtn.addEventListener("click", () => stepFrame(1));
+
+  takeoffBtn.addEventListener("click", () => {
+    video.pause();
+    takeoffTime = video.currentTime;
+    takeoffLabel.textContent = `${takeoffTime.toFixed(3)}s`;
+    calculateJump();
+  });
+
+  landingBtn.addEventListener("click", () => {
+    video.pause();
+    landingTime = video.currentTime;
+    landingLabel.textContent = `${landingTime.toFixed(3)}s`;
+    calculateJump();
+  });
+
+  saveBtn.addEventListener("click", () => {
+    if (latestInches <= 0) return;
+    const entry = document.createElement("div");
+    entry.style.cssText = "display: flex; justify-content: space-between; padding: 8px 10px; background: #0b0c10; border-radius: 6px; margin-bottom: 6px; font-size: 0.85rem; border: 1px solid #45f3ff22;";
+    const dateStr = new Date().toLocaleDateString();
+    entry.innerHTML = `<span>🚀 <strong>${latestInches.toFixed(1)} in</strong> (${(latestInches * 2.54).toFixed(1)} cm)</span><span style="color: var(--text-muted);">${dateStr}</span>`;
+    logList.prepend(entry);
+  });
+})();
