@@ -1652,7 +1652,7 @@ if (openScannerBtn && closeScannerBtn && scannerModal) {
     }
   };
 
-  // 1. Live Camera Scan using Quagga2
+  // 1. Live Camera Scan using Quagga2 (constrained to 210px height)
   openScannerBtn.addEventListener("click", async () => {
     scannerModal.style.display = "block";
     scannerStatus.textContent = "Loading UPC scanner...";
@@ -1683,7 +1683,7 @@ if (openScannerBtn && closeScannerBtn && scannerModal) {
           scannerStatus.textContent = `Camera error: ${err.message || err}`;
           return;
         }
-                Quagga.start();
+        Quagga.start();
         readerDiv.querySelectorAll("video, canvas").forEach((el) => {
           el.style.position = "absolute";
           el.style.top = "0";
@@ -1694,6 +1694,18 @@ if (openScannerBtn && closeScannerBtn && scannerModal) {
         });
         scannerStatus.textContent = "Hold barcode steady inside the frame.";
       });
+
+      Quagga.offDetected();
+      Quagga.onDetected((data) => {
+        const code = data?.codeResult?.code;
+        if (code) {
+          onScanSuccess(code);
+        }
+      });
+    } catch (err) {
+      scannerStatus.textContent = `Scanner error: ${err?.message || err}`;
+    }
+  });
 
   // 2a. Manual barcode Lookup button inside modal
   const manualBarcodeBtn = document.getElementById("manual-barcode-btn");
