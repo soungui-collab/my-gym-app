@@ -1577,6 +1577,44 @@ const scannerStatus = document.getElementById("scanner-status");
 let html5QrCode;
 
 if (openScannerBtn && closeScannerBtn && scannerModal) {
+  // Helper to stop camera safely
+  async function stopScanner() {
+    if (html5QrCode && html5QrCode.isScanning) {
+      await html5QrCode.stop();
+    }
+  }
+
+  // Shared lookup function for both camera scans and manual barcode entry
+  const onScanSuccess = async (barcode) => {
+    scannerStatus.textContent = `Scanned ${barcode}. Looking up product...`;
+    await stopScanner();
+
+    try {
+      const apiBase = "https://world." + "openfoodfacts.org" + "/api/v0/product/";
+      const res = await fetch(`${apiBase}${barcode}.json`);
+      const data = await res.json();
+
+      if (data.status === 1 && data.product) {
+        const name = data.product.product_name || `Scanned Item (${barcode})`;
+        const kcal = Math.round(
+          data.product.nutriments?.["energy-kcal_serving"] ||
+          data.product.nutriments?.["energy-kcal_100g"] ||
+          0
+        );
+
+        document.getElementById("meal-desc").value = name;
+        document.getElementById("meal-cals").value = kcal || "";
+      } else {
+        document.getElementById("meal-desc").value = `Barcode: ${barcode}`;
+      }
+    } catch (err) {
+      document.getElementById("meal-desc").value = `Barcode: ${barcode}`;
+    }
+
+    scannerModal.style.display = "none";
+  };
+
+  // 1. Open modal and start full-frame camera when "📷 Scan" is clicked
   openScannerBtn.addEventListener("click", async () => {
     scannerModal.style.display = "block";
     scannerStatus.textContent = "Starting camera...";
@@ -1587,14 +1625,14 @@ if (openScannerBtn && closeScannerBtn && scannerModal) {
         return;
       }
 
-      // Clean up any previous scanner instance before starting a new one
       if (html5QrCode) {
         try { await html5QrCode.clear(); } catch (e) {}
       }
 
       html5QrCode = new Html5Qrcode("barcode-reader");
 
-           const config = {
+      // Full-frame 720p config (no qrbox crop so iOS Safari decodes reliably)
+      const config = {
         fps: 10,
         videoConstraints: {
           facingMode: "environment",
@@ -1603,56 +1641,36 @@ if (openScannerBtn && closeScannerBtn && scannerModal) {
         }
       };
 
-      const onScanSuccess = async (barcode) => {
-        scannerStatus.textContent = `Scanned ${barcode}. Looking up product...`;
-        await stopScanner();
-
-        try {
-          const apiBase = "https://world." + "openfoodfacts.org" + "/api/v0/product/";
-          const res = await fetch(`${apiBase}${barcode}.json`);
-          const data = await res.json();
-
-          if (data.status === 1 && data.product) {
-            const name = data.product.product_name || `Scanned Item (${barcode})`;
-            const kcal = Math.round(
-              data.product.nutriments?.["energy-kcal_serving"] ||
-              data.product.nutriments?.["energy-kcal_100g"] ||
-              0
-            );
-
-            document.getElementById("meal-desc").value = name;
-            document.getElementById("meal-cals").value = kcal || "";
-          } else {
-            document.getElementById("meal-desc").value = `Barcode: ${barcode}`;
-          }
-        } catch (err) {
-          document.getElementById("meal-desc").value = `Barcode: ${barcode}`;
-        }
-
-        scannerModal.style.display = "none";
-      };
-
-      // Try rear camera directly first, then fall back to default/front camera
       try {
         await html5QrCode.start({ facingMode: "environment" }, config, onScanSuccess);
       } catch (rearErr) {
         await html5QrCode.start({ facingMode: "user" }, config, onScanSuccess);
       }
 
-      scannerStatus.textContent = "Hold barcode 8–10 inches away inside the box.";
+      scannerStatus.textContent = "Point your camera at a barcode or QR code.";
     } catch (err) {
       scannerStatus.textContent = `Camera error: ${err?.message || err}`;
     }
   });
 
-  async function stopScanner() {
-    if (html5QrCode && html5QrCode.isScanning) {
-      await html5QrCode.stop();
-    }
+  // 2. Manual barcode Lookup button inside modal
+  const manualBarcodeBtn = document.getElementById("manual-barcode-btn");
+  const manualBarcodeInput = document.getElementById("manual-barcode-input");
+
+  if (manualBarcodeBtn && manualBarcodeInput) {
+    manualBarcodeBtn.addEventListener("click", async () => {
+      const code = manualBarcodeInput.value.trim();
+      if (code) {
+        await onScanSuccess(code);
+        manualBarcodeInput.value = "";
+      }
+    });
   }
 
+  // 3. Close modal button
   closeScannerBtn.addEventListener("click", async () => {
     await stopScanner();
     scannerModal.style.display = "none";
   });
 }
+
