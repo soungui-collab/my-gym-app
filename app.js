@@ -1583,26 +1583,37 @@ if (openScannerBtn && closeScannerBtn && scannerModal) {
     }
   }
 
+  // Helper to query Open Food Facts (checks both 12-digit UPC and 13-digit 0-padded EAN)
+  async function lookupBarcodeProduct(barcode) {
+    const domain = "world." + "openfoodfacts.org";
+    const path = "/api/v0/product/";
+
+    // Try exact barcode first, then try adding a leading "0" if it's a 12-digit North American UPC
+    const candidates = barcode.length === 12 ? [barcode, "0" + barcode] : [barcode];
+
+    for (const code of candidates) {
+      const res = await fetch(`https://${domain}${path}${code}.json`);
+      if (!res.ok) continue;
+      const data = await res.json();
+      if (data.status === 1 && data.product) {
+        return data.product;
+      }
+    }
+    return null;
+  }
+
   const onScanSuccess = async (barcode) => {
     scannerStatus.textContent = `Found ${barcode}. Looking up nutrition...`;
     stopScanner();
 
     try {
-      const domain = "world." + "openfoodfacts.org";
-      const path = "/api/v0/product/";
-      const res = await fetch(`https://${domain}${path}${barcode}.json`);
+      const product = await lookupBarcodeProduct(barcode);
 
-      if (!res.ok) {
-        throw new Error(`HTTP ${res.status}`);
-      }
-
-      const data = await res.json();
-
-      if (data.status === 1 && data.product) {
-        const name = data.product.product_name || data.product.product_name_en || `Scanned Item (${barcode})`;
+      if (product) {
+        const name = product.product_name || product.product_name_en || `Scanned Item (${barcode})`;
         const kcal = Math.round(
-          data.product.nutriments?.["energy-kcal_serving"] ||
-          data.product.nutriments?.["energy-kcal_100g"] ||
+          product.nutriments?.["energy-kcal_serving"] ||
+          product.nutriments?.["energy-kcal_100g"] ||
           0
         );
 
@@ -1610,7 +1621,7 @@ if (openScannerBtn && closeScannerBtn && scannerModal) {
         document.getElementById("meal-cals").value = kcal || "";
         scannerModal.style.display = "none";
       } else {
-        scannerStatus.textContent = `No database match for ${barcode}.`;
+        scannerStatus.textContent = `No database match for ${barcode}. Enter details manually.`;
         document.getElementById("meal-desc").value = `Barcode: ${barcode}`;
         setTimeout(() => { scannerModal.style.display = "none"; }, 2000);
       }
@@ -1638,7 +1649,7 @@ if (openScannerBtn && closeScannerBtn && scannerModal) {
     });
   }
 
-  // 1. Open modal and start ZXing camera
+  // 1. Open modal and start ZXing camera tuned for UPC/EAN grocery barcodes
   openScannerBtn.addEventListener("click", async () => {
     scannerModal.style.display = "block";
     scannerStatus.textContent = "Loading scanner engine...";
@@ -1646,15 +1657,33 @@ if (openScannerBtn && closeScannerBtn && scannerModal) {
     try {
       await loadZXingLibrary();
 
-      // ZXing requires a <video> element inside #barcode-reader
       const readerDiv = document.getElementById("barcode-reader");
-      readerDiv.innerHTML = '<video id="barcode-video" playsinline style="width: 100%; max-height: 260px; object-fit: cover; display: block;"></video>';
+      readerDiv.innerHTML = '<video id="barcode-video" playsinline muted autoplay style="width: 100%; max-height: 260px; object-fit: cover; display: block;"></video>';
 
-      codeReader = new ZXing.BrowserMultiFormatReader();
-      scannerStatus.textContent = "Point camera at a UPC or EAN barcode.";
+      // Tell ZXing to prioritize North American grocery barcodes (UPC-A, UPC-E, EAN-13, EAN-8)
+      const hints = new Map();
+      const formats = [
+        ZXing.BarcodeFormat.UPC_A,
+        ZXing.BarcodeFormat.UPC_E,
+        ZXing.BarcodeFormat.EAN_13,
+        ZXing.BarcodeFormat.EAN_8,
+        ZXing.BarcodeFormat.CODE_128,
+        ZXing.BarcodeFormat.QR_CODE
+      ];
+      hints.set(ZXing.DecodeHintType.POSSIBLE_FORMATS, formats);
+      hints.set(ZXing.DecodeHintType.TRY_HARDER, true);
+
+      codeReader = new ZXing.BrowserMultiFormatReader(hints, 250);
+      scannerStatus.textContent = "Hold barcode horizontally ~8 inches away.";
 
       await codeReader.decodeFromConstraints(
-        { video: { facingMode: "environment" } },
+        {
+          video: {
+            facingMode: "environment",
+            width: { ideal: 1280 },
+            height: { ideal: 720 }
+          }
+        },
         "barcode-video",
         (result, err) => {
           if (result) {
@@ -1695,4 +1724,3 @@ if (openScannerBtn && closeScannerBtn && scannerModal) {
     scannerModal.style.display = "none";
   });
 }
-
