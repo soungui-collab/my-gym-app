@@ -712,6 +712,11 @@
     <p id="scanner-status" style="margin-top: 12px; font-size: 0.9rem; color: #c5c6c7; text-align: center;">
       Point your camera at a UPC or EAN barcode.
     </p>
+    <!-- Manual Barcode Fallback -->
+    <div style="display: flex; gap: 8px; margin-top: 12px;">
+      <input type="text" id="manual-barcode-input" inputmode="numeric" placeholder="Or type barcode number..." style="flex: 1; padding: 10px; border-radius: 6px; border: 1px solid #45f3ff33; background: #0b0c10; color: #ffffff;">
+      <button type="button" id="manual-barcode-btn" class="action-btn" style="width: auto; padding: 10px 14px; background: #45f3ff; color: #0b0c10; font-weight: bold;">Lookup</button>
+    </div>
   </div>
 </div>
 
