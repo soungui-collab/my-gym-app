@@ -1570,84 +1570,74 @@ function updateAppIconBadge() {
 // ==========================================
 // BARCODE SCANNER INTEGRATION
 // ==========================================
-const openScannerBtn = document.getElementById("open-scanner-btn");
-const closeScannerBtn = document.getElementById("close-scanner-btn");
-const scannerModal = document.getElementById("barcode-scanner-modal");
-const scannerStatus = document.getElementById("scanner-status");
-let html5QrCode;
-
-if (openScannerBtn && closeScannerBtn && scannerModal) {
   openScannerBtn.addEventListener("click", async () => {
     scannerModal.style.display = "block";
-    scannerStatus.textContent = "Requesting camera access...";
+    scannerStatus.textContent = "Starting camera...";
 
     try {
       if (typeof Html5Qrcode === "undefined") {
-        scannerStatus.textContent = "Error: html5-qrcode library not loaded. Check index.html script tag.";
+        scannerStatus.textContent = "Error: html5-qrcode library not loaded.";
         return;
       }
 
-      html5QrCode = new Html5Qrcode("barcode-reader");
+      // Explicitly target grocery barcode formats (UPC & EAN)
+      const formatsToSupport = [
+        Html5QrcodeSupportedFormats.UPC_A,
+        Html5QrcodeSupportedFormats.UPC_E,
+        Html5QrcodeSupportedFormats.EAN_13,
+        Html5QrcodeSupportedFormats.EAN_8,
+        Html5QrcodeSupportedFormats.CODE_128
+      ];
 
-      // Automatically pick rear camera on phones, or default webcam on desktop
-      const devices = await Html5Qrcode.getCameras();
-      if (!devices || devices.length === 0) {
-        scannerStatus.textContent = "No camera found on this device.";
-        return;
-      }
+      html5QrCode = new Html5Qrcode("barcode-reader", {
+        formatsToSupport: formatsToSupport,
+        useBarCodeDetectorIfSupported: true
+      });
 
-      // Prefer back camera if available, otherwise use the first camera
-      const backCamera = devices.find(d => d.label.toLowerCase().includes("back") || d.label.toLowerCase().includes("environment"));
-      const cameraId = backCamera ? backCamera.id : devices[0].id;
+      const config = {
+        fps: 15,
+        qrbox: { width: 280, height: 120 },
+        aspectRatio: 1.777778
+      };
 
-      scannerStatus.textContent = "Point your camera at a UPC or EAN barcode.";
+      const onScanSuccess = async (barcode) => {
+        scannerStatus.textContent = `Scanned ${barcode}. Looking up product...`;
+        await stopScanner();
 
-      await html5QrCode.start(
-        cameraId,
-        { fps: 10, qrbox: { width: 250, height: 150 } },
-        async (barcode) => {
-          scannerStatus.textContent = `Scanned ${barcode}. Looking up product...`;
-          await stopScanner();
+        try {
+          const apiBase = "https://world." + "openfoodfacts.org" + "/api/v0/product/";
+          const res = await fetch(`${apiBase}${barcode}.json`);
+          const data = await res.json();
 
-          try {
-            const apiBase = "https://world." + "openfoodfacts.org" + "/api/v0/product/";
-            const res = await fetch(`${apiBase}${barcode}.json`);
-            const data = await res.json();
+          if (data.status === 1 && data.product) {
+            const name = data.product.product_name || `Scanned Item (${barcode})`;
+            const kcal = Math.round(
+              data.product.nutriments?.["energy-kcal_serving"] ||
+              data.product.nutriments?.["energy-kcal_100g"] ||
+              0
+            );
 
-            if (data.status === 1 && data.product) {
-              const name = data.product.product_name || `Scanned Item (${barcode})`;
-              const kcal = Math.round(
-                data.product.nutriments?.["energy-kcal_serving"] ||
-                data.product.nutriments?.["energy-kcal_100g"] ||
-                0
-              );
-
-              document.getElementById("meal-desc").value = name;
-              document.getElementById("meal-cals").value = kcal || "";
-            } else {
-              document.getElementById("meal-desc").value = `Barcode: ${barcode}`;
-            }
-          } catch (err) {
+            document.getElementById("meal-desc").value = name;
+            document.getElementById("meal-cals").value = kcal || "";
+          } else {
             document.getElementById("meal-desc").value = `Barcode: ${barcode}`;
           }
-
-          scannerModal.style.display = "none";
+        } catch (err) {
+          document.getElementById("meal-desc").value = `Barcode: ${barcode}`;
         }
-      );
+
+        scannerModal.style.display = "none";
+      };
+
+      // Use facingMode directly so iOS picks the main autofocus camera (and works inside iOS apps too)
+      try {
+        await html5QrCode.start({ facingMode: "environment" }, config, onScanSuccess);
+      } catch (rearErr) {
+        await html5QrCode.start({ facingMode: "user" }, config, onScanSuccess);
+      }
+
+      scannerStatus.textContent = "Hold barcode 8–10 inches away inside the box.";
     } catch (err) {
       scannerStatus.textContent = `Camera error: ${err?.message || err}`;
     }
   });
-
-  // Close modal helper
-  async function stopScanner() {
-    if (html5QrCode && html5QrCode.isScanning) {
-      await html5QrCode.stop();
-    }
-  }
-
-  closeScannerBtn.addEventListener("click", async () => {
-    await stopScanner();
-    scannerModal.style.display = "none";
-  });
-}
