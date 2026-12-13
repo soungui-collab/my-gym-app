@@ -1602,14 +1602,8 @@ if (openScannerBtn && closeScannerBtn && scannerModal) {
     const cleanCode = barcode.replace(/\D/g, "");
     const candidates = new Set([cleanCode]);
 
-    // If 12-digit UPC-A, also check 13-digit EAN-13 with leading "0"
-    if (cleanCode.length === 12) {
-      candidates.add("0" + cleanCode);
-    }
-    // If 13-digit EAN-13 starting with "0", also check 12-digit UPC-A without leading "0"
-    if (cleanCode.length === 13 && cleanCode.startsWith("0")) {
-      candidates.add(cleanCode.slice(1));
-    }
+    if (cleanCode.length === 12) candidates.add("0" + cleanCode);
+    if (cleanCode.length === 13 && cleanCode.startsWith("0")) candidates.add(cleanCode.slice(1));
 
     const offDomain = "world." + "openfoodfacts.org";
     const offPath = "/api/v2/product/";
@@ -1621,15 +1615,15 @@ if (openScannerBtn && closeScannerBtn && scannerModal) {
           const data = await res.json();
           if (data.status === 1 && data.product) {
             const p = data.product;
+            const n = p.nutriments || {};
             const brand = p.brands ? `${p.brands.split(",")[0]} ` : "";
             const title = p.product_name || p.product_name_en || p.generic_name || `Scanned Item (${cleanCode})`;
             return {
               name: `${brand}${title}`.trim(),
-              kcal: Math.round(
-                p.nutriments?.["energy-kcal_serving"] ||
-                p.nutriments?.["energy-kcal_100g"] ||
-                0
-              )
+              kcal: Math.round(n["energy-kcal_serving"] || n["energy-kcal_100g"] || 0),
+              protein: Math.round(n["proteins_serving"] || n["proteins_100g"] || 0),
+              carbs: Math.round(n["carbohydrates_serving"] || n["carbohydrates_100g"] || 0),
+              fats: Math.round(n["fat_serving"] || n["fat_100g"] || 0)
             };
           }
         }
@@ -1637,7 +1631,6 @@ if (openScannerBtn && closeScannerBtn && scannerModal) {
     }
     return null;
   }
-
 
   const onScanSuccess = async (barcode) => {
     scannerStatus.textContent = `Found ${barcode}. Looking up nutrition...`;
@@ -1649,6 +1642,9 @@ if (openScannerBtn && closeScannerBtn && scannerModal) {
       if (product) {
         document.getElementById("meal-desc").value = product.name;
         document.getElementById("meal-cals").value = product.kcal || "";
+        document.getElementById("meal-protein").value = product.protein || "";
+        document.getElementById("meal-carbs").value = product.carbs || "";
+        document.getElementById("meal-fats").value = product.fats || "";
         scannerModal.style.display = "none";
       } else {
         scannerStatus.textContent = `No database match for ${barcode}. Enter details manually.`;
@@ -1758,7 +1754,7 @@ if (openScannerBtn && closeScannerBtn && scannerModal) {
           numOfWorkers: 0,
           inputStream: { size: 1280 },
           decoder: {
-            readers: ["upc_reader", "upc_e_reader", "ean_reader", "ean_8_reader"]
+            readers: ["upc_reader", "upc_e_reader", "ean_reader", "ean_8_reader", "code_128_reader"]
           },
           locate: true
         }, async (result) => {
