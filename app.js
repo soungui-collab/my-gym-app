@@ -1594,9 +1594,13 @@ if (openScannerBtn && closeScannerBtn && scannerModal) {
 
       html5QrCode = new Html5Qrcode("barcode-reader");
 
-      const config = {
-        fps: 15,
-        qrbox: { width: 280, height: 120 }
+           const config = {
+        fps: 10,
+        videoConstraints: {
+          facingMode: "environment",
+          width: { ideal: 1280 },
+          height: { ideal: 720 }
+        }
       };
 
       const onScanSuccess = async (barcode) => {
