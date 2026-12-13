@@ -501,7 +501,21 @@
       <input type="number" id="meal-cals" placeholder="e.g., 450">
     </div>
   </div>
-
+<!-- Macro Inputs (Auto-filled by Barcode Scanner or entered manually) -->
+  <div class="form-group" style="display: flex; gap: 10px; margin-bottom: 16px;">
+    <div style="flex: 1;">
+      <label for="meal-protein" style="font-size: 0.8rem;">Protein (g)</label>
+      <input type="number" id="meal-protein" placeholder="e.g., 30">
+    </div>
+    <div style="flex: 1;">
+      <label for="meal-carbs" style="font-size: 0.8rem;">Carbs (g)</label>
+      <input type="number" id="meal-carbs" placeholder="e.g., 45">
+    </div>
+    <div style="flex: 1;">
+      <label for="meal-fats" style="font-size: 0.8rem;">Fats (g)</label>
+      <input type="number" id="meal-fats" placeholder="e.g., 12">
+    </div>
+  </div>
   <button id="add-meal-btn" class="action-btn" onclick="addMealLog()">Log Food Asset</button>
 
   <div id="meal-log-list" style="margin-top: 16px; max-height: 180px; overflow-y: auto;">
