@@ -523,6 +523,77 @@
   </div>
 </div>
 
+   <!-- Vertical Jump Hang-Time Analyzer Card -->
+<div id="vertical-jump-section" class="card">
+  <h2>Vertical Jump Analyzer</h2>
+  <p style="font-size: 0.85rem; color: var(--text-muted); margin-top: -6px; margin-bottom: 16px;">
+    Upload or record a jump clip, then mark your exact takeoff and landing frames.
+  </p>
+
+  <!-- Summary Display -->
+  <div style="display: flex; justify-content: space-between; align-items: center; background: #0b0c10; padding: 12px; border-radius: 8px; margin-bottom: 16px; border: 1px solid #45f3ff11;">
+    <div>
+      <span style="font-size: 0.75rem; color: var(--text-muted); display: block; text-transform: uppercase;">Calculated Vertical</span>
+      <span id="vj-result-in" style="font-size: 1.5rem; font-weight: bold; color: #45f3ff;">0.0</span>
+      <span style="font-size: 0.85rem; color: var(--text-muted);">in</span>
+      <span id="vj-result-cm" style="font-size: 0.85rem; color: var(--text-muted); margin-left: 6px;">(0.0 cm)</span>
+    </div>
+    <div style="text-align: right;">
+      <span style="font-size: 0.75rem; color: var(--text-muted); display: block; text-transform: uppercase;">Hang Time</span>
+      <span id="vj-hang-time" style="font-size: 1.1rem; font-weight: bold; color: #ffffff;">0.000 s</span>
+    </div>
+  </div>
+
+  <!-- Video Upload & FPS Selector -->
+  <div class="form-group" style="display: flex; gap: 10px; margin-bottom: 12px; align-items: flex-end;">
+    <div style="flex: 2;">
+      <label for="vj-video-input" style="font-size: 0.8rem;">Jump Video</label>
+      <input type="file" id="vj-video-input" accept="video/*" style="width: 100%; padding: 8px; border: 1px solid #45f3ff33; background: #0b0c10; color: #ffffff; border-radius: 8px; font-size: 0.85rem;">
+    </div>
+    <div style="flex: 1;">
+      <label for="vj-fps-select" style="font-size: 0.8rem;">Video FPS</label>
+      <select id="vj-fps-select" style="width: 100%; padding: 10px; border: 1px solid #45f3ff33; background-color: #0b0c10; color: #ffffff; border-radius: 8px; font-size: 0.85rem;">
+        <option value="60" selected>60 fps</option>
+        <option value="120">120 fps (Slo-Mo)</option>
+        <option value="240">240 fps (Slo-Mo)</option>
+        <option value="30">30 fps</option>
+      </select>
+    </div>
+  </div>
+
+  <!-- Video Player & Frame Scrubber -->
+  <div id="vj-player-wrapper" style="display: none; margin-bottom: 14px;">
+    <video id="vj-video" playsinline controls muted style="width: 100%; max-height: 280px; border-radius: 8px; background: #0b0c10; margin-bottom: 10px;"></video>
+
+    <!-- Frame-by-Frame Step Buttons -->
+    <div style="display: flex; gap: 8px; margin-bottom: 10px;">
+      <button type="button" id="vj-prev-frame" class="action-btn" style="flex: 1; padding: 8px; background: #1f2833; border: 1px solid #45f3ff44; font-size: 0.85rem;">
+        ◀ -1 Frame
+      </button>
+      <button type="button" id="vj-next-frame" class="action-btn" style="flex: 1; padding: 8px; background: #1f2833; border: 1px solid #45f3ff44; font-size: 0.85rem;">
+        +1 Frame ▶
+      </button>
+    </div>
+
+    <!-- Takeoff & Landing Capture Buttons -->
+    <div style="display: flex; gap: 8px; margin-bottom: 12px;">
+      <button type="button" id="vj-set-takeoff" class="action-btn" style="flex: 1; padding: 10px; background: #0b0c10; border: 1px solid #45f3ff; color: #45f3ff; font-size: 0.85rem;">
+        🛫 Set Takeoff (<span id="vj-takeoff-time">--</span>)
+      </button>
+      <button type="button" id="vj-set-landing" class="action-btn" style="flex: 1; padding: 10px; background: #0b0c10; border: 1px solid #45f3ff; color: #45f3ff; font-size: 0.85rem;">
+        🛬 Set Landing (<span id="vj-landing-time">--</span>)
+      </button>
+    </div>
+  </div>
+
+  <button type="button" id="vj-save-btn" class="action-btn">Log Vertical Jump</button>
+
+  <div id="vj-log-list" style="margin-top: 14px; max-height: 150px; overflow-y: auto;">
+    <!-- Logged jumps appear here -->
+  </div>
+</div>
+
+   
         <!-- =========================================================================
          H. MEMBER SESSION HISTORY LOG
          ========================================================================= -->
