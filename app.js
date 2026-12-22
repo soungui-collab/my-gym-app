@@ -403,6 +403,92 @@ const userRole = result.user.Role || "Member";
     }
   }
 }
+// =========================================================================
+// FORGOT PASSWORD PIPELINE
+// =========================================================================
+function toggleForgotModal(show) {
+  const box = document.getElementById("forgot-password-box");
+  if (!box) return;
+  box.style.display = show ? "block" : "none";
+  document.getElementById("fp-step-1").style.display = "block";
+  document.getElementById("fp-step-2").style.display = "none";
+  document.getElementById("fp-status").innerText = "";
+}
+
+async function sendResetCode() {
+  const email = document.getElementById("fp-email").value.trim().toLowerCase();
+  const statusEl = document.getElementById("fp-status");
+
+  if (!email) {
+    statusEl.innerText = "Please enter your account email.";
+    return;
+  }
+
+  statusEl.innerText = "Sending reset code...";
+
+  try {
+    const response = await fetch(GOOGLE_API_URL, {
+      method: "POST",
+      body: JSON.stringify({
+        action: "forgotPassword",
+        email: email
+      })
+    });
+
+    const result = await response.json();
+    statusEl.innerText = result.message;
+
+    if (result.status === "success") {
+      document.getElementById("fp-step-1").style.display = "none";
+      document.getElementById("fp-step-2").style.display = "block";
+    }
+  } catch (err) {
+    console.error("Forgot password request error:", err);
+    statusEl.innerText = "Connection error. Please try again.";
+  }
+}
+
+async function submitNewPassword() {
+  const email = document.getElementById("fp-email").value.trim().toLowerCase();
+  const code = document.getElementById("fp-code").value.trim();
+  const newPassword = document.getElementById("fp-new-password").value.trim();
+  const statusEl = document.getElementById("fp-status");
+
+  if (!code || !newPassword) {
+    statusEl.innerText = "Please enter both the 6-digit code and your new password.";
+    return;
+  }
+
+  statusEl.innerText = "Updating password...";
+
+  try {
+    const response = await fetch(GOOGLE_API_URL, {
+      method: "POST",
+      body: JSON.stringify({
+        action: "resetPassword",
+        email: email,
+        code: code,
+        newPassword: newPassword
+      })
+    });
+
+    const result = await response.json();
+    statusEl.innerText = result.message;
+
+    if (result.status === "success") {
+      // Clear inputs and close the reset box after 2 seconds
+      document.getElementById("fp-email").value = "";
+      document.getElementById("fp-code").value = "";
+      document.getElementById("fp-new-password").value = "";
+      setTimeout(() => {
+        toggleForgotModal(false);
+      }, 2000);
+    }
+  } catch (err) {
+    console.error("Password reset error:", err);
+    statusEl.innerText = "Error updating password. Please try again.";
+  }
+}
 
 async function loadAssessmentPlan() {
   const username = localStorage.getItem("iron_pulse_username");
