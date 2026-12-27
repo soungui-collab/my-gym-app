@@ -1,11 +1,20 @@
 // =========================================================================
-// PROGRESS, GOALS, BADGES, ALERTS, SUGGESTION BOX AND PLANS BY GOAL
+// PROGRESS, GOALS, BADGES, ALERTS AND SUGGESTION BOX
 // Goals and badges are saved on the member's own device.
 // =========================================================================
 const POINTS = { booking: 10, foodDay: 5, goalUpdate: 5, goalReached: 50 };
 const POINTS_PER_LEVEL = 100;
 const ALERT_REFRESH_MS = 60000;
 const REMINDER_WINDOW_MS = 48 * 60 * 60 * 1000;
+
+const GOAL_TYPES = {
+  "lose-fat": "Lose fat",
+  "build-muscle": "Build muscle",
+  "get-stronger": "Get stronger",
+  "start-out": "Get started and feel better",
+  "stay-mobile": "Stay strong and mobile as I age",
+  "other": "Something else"
+};
 
 const BADGES = [
   { id: "first-booking", icon: "🎟️", name: "First booking", need: 1, stat: "bookings" },
@@ -181,7 +190,6 @@ function renderGoals() {
       buttons.appendChild(button);
     };
     if (!goal.done) addButton("Mark as reached", () => updateGoal(goal.id, saved => { saved.done = true; }));
-    if (GOAL_PLANS[goal.type]) addButton("See matching plan", () => openPlansModal(goal.type));
     addButton("Delete", () => {
       if (!confirm("Delete this goal?")) return;
       saveList(memberKey("goals"), readList(memberKey("goals")).filter(saved => saved.id !== goal.id));
@@ -191,6 +199,9 @@ function renderGoals() {
     list.appendChild(item);
   });
 }
+
+Object.entries(GOAL_TYPES).forEach(([id, label]) =>
+  document.getElementById("goal-type").add(new Option(label, id)));
 
 function openGoalForm() {
   document.getElementById("goal-form").reset();
@@ -333,45 +344,6 @@ document.getElementById("suggestion-form").addEventListener("submit", async even
     button.disabled = false;
   }
 });
-
-// ---------- Plans by goal ----------
-function fillPlanChoices(selectId, extraLabel) {
-  const select = document.getElementById(selectId);
-  Object.entries(GOAL_PLANS).forEach(([id, plan]) => select.add(new Option(plan.label, id)));
-  if (extraLabel) select.add(new Option(extraLabel, "other"));
-}
-
-function renderPlan() {
-  const plan = GOAL_PLANS[document.getElementById("plan-select").value];
-  const box = document.getElementById("plan-display");
-  box.innerHTML = "";
-  const block = el("div", "plan-block");
-  const addList = items => {
-    const list = el("ul");
-    items.forEach(text => list.appendChild(el("li", "", text)));
-    block.appendChild(list);
-  };
-
-  block.append(el("p", "upgrade-note", PLAN_NOTE), el("h3", "", "Workouts"), el("p", "upgrade-note", plan.schedule));
-  plan.workouts.forEach(workout => {
-    block.appendChild(el("h4", "", workout.day));
-    addList(workout.exercises);
-  });
-  block.appendChild(el("h3", "", "Nutrition"));
-  addList(plan.nutrition);
-  box.appendChild(block);
-}
-
-function openPlansModal(goalType) {
-  const select = document.getElementById("plan-select");
-  if (GOAL_PLANS[goalType]) select.value = goalType;
-  renderPlan();
-  openUpgradeModal("plans-modal");
-}
-
-fillPlanChoices("plan-select");
-fillPlanChoices("goal-type", "Something else");
-document.getElementById("plan-select").addEventListener("change", renderPlan);
 
 // ---------- Keep progress and alerts current when the rest of the app updates ----------
 ["loadHistoryLog", "loadNutritionTracker"].forEach(name => {
