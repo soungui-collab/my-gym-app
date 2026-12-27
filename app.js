@@ -63,6 +63,60 @@ function toggleAuthMode(event) {
     if (toggleLink) toggleLink.innerText = "Log In Here";
   }
 }
+// =========================================================================
+// BOOKING HELPERS (CLASS DATES, OPENING HOURS, UNCONFIRMED BOOKINGS)
+// =========================================================================
+// First and last start hour for a 1-hour gym session
+const WEEKDAY_SESSION_HOURS = { first: 6, last: 20 }; // Open 6 AM to 9 PM
+const WEEKEND_SESSION_HOURS = { first: 8, last: 15 }; // Open 8 AM to 4 PM
+
+const BOOKING_UNCONFIRMED_MESSAGE =
+  "We couldn't confirm this booking. Please check your connection and contact the gym before trying again, in case it did go through.";
+
+// Next time a class runs. Today counts until the class has started.
+function getNextClassDate(className) {
+  const name = className.toLowerCase();
+  let day = 2, hour = 18, minute = 0; // Tuesday 6:00 PM (HIIT Built to Last Strength)
+
+  if (name.includes("wednesday")) {
+    day = 3; minute = 30; // Wednesday 6:30 PM
+  } else if (name.includes("shred")) {
+    day = 4; // Thursday 6:00 PM
+  } else if (name.includes("saturday")) {
+    day = 6; hour = 11; // Saturday 11:00 AM
+  }
+
+  const now = new Date();
+  const classDate = new Date(now);
+  classDate.setDate(now.getDate() + ((day - now.getDay() + 7) % 7));
+  classDate.setHours(hour, minute, 0, 0);
+  if (classDate <= now) classDate.setDate(classDate.getDate() + 7);
+  return classDate;
+}
+
+function formatBookingDay(date) {
+  return date.toLocaleDateString('en-CA', { weekday: 'short', month: 'short', day: 'numeric' });
+}
+
+// Show members which date each Book button is for
+function showNextClassDates() {
+  document.querySelectorAll('#booking-section .class-item').forEach(item => {
+    const title = item.querySelector('h3');
+    const info = item.querySelector('.class-info');
+    if (!title || !info || !item.querySelector('.book-btn')) return;
+
+    let label = item.querySelector('.next-class-date');
+    if (!label) {
+      label = document.createElement('p');
+      label.className = 'next-class-date';
+      info.appendChild(label);
+    }
+    label.textContent = `Next class: ${formatBookingDay(getNextClassDate(title.textContent.trim()))}`;
+  });
+}
+
+document.addEventListener("DOMContentLoaded", showNextClassDates);
+
 // Main event handler mapping into your doGet architecture
 document.getElementById('booking-section').addEventListener('click', function(event) {
   if (event.target && event.target.classList.contains('book-btn')) {
@@ -75,41 +129,7 @@ document.getElementById('booking-section').addEventListener('click', function(ev
       const classItem = button.closest('.class-item');
       const className = classItem.querySelector('h3').textContent.trim();
 
-            // 1. MAP YOUR CLASSES TO THEIR TRUE DAYS OF THE WEEK (0 = Sunday, 1 = Monday, 2 = Tuesday...)
-      let targetDayNum = 2; // Change default to 2 if your base class is Tuesday
-      
-      if (className.toLowerCase().includes("wednesday")) {
-        targetDayNum = 3; // Wednesday (HIIT Women's Wednesday)
-      } else if (className.toLowerCase().includes("shred")) {
-        targetDayNum = 4; // Thursday (HIIT Lean Body Shred)
-      } else if (className.toLowerCase().includes("saturday")) {
-        targetDayNum = 6; // Saturday (Super Strength Saturday)
-      } else if (className.toLowerCase().includes("built to last") || className.toLowerCase().includes("strength")) {
-        targetDayNum = 2; // Tuesday (HIIT Built to Last Strength)
-      } else {
-        targetDayNum = 2; // Safe fallback to Tuesday if no keywords match
-      }
-
-
-      // 2. MATHEMATICALLY CALCULATE THE TRUE UPCOMING DATE
-      const bookingDate = new Date(); // Start at right now
-      const currentDayNum = bookingDate.getDay();
-
-      let daysUntilClass = targetDayNum - currentDayNum;
-      if (daysUntilClass <= 0) {
-        daysUntilClass += 7; // If the day has passed or is today, schedule for next week's session
-      }
-
-      bookingDate.setDate(bookingDate.getDate() + daysUntilClass);
-
-      // 3. SET THE EXACT HOURS FOR THE SESSIONS
-      if (targetDayNum === 6) {
-        bookingDate.setHours(11, 0, 0, 0); // Saturday at 11:00 AM
-      } else if (className.toLowerCase().includes("wednesday")) {
-        bookingDate.setHours(18, 30, 0, 0); // Wednesday at 6:30 PM
-      } else {
-        bookingDate.setHours(18, 0, 0, 0); // Monday & Thursday at 6:00 PM
-      }
+      const bookingDate = getNextClassDate(className);
 
       // Create an end time exactly 1 hour later
       const endDate = new Date(bookingDate.getTime() + (60 * 60 * 1000));
@@ -146,7 +166,7 @@ document.getElementById('booking-section').addEventListener('click', function(ev
       .then(result => {
         console.log("Server response:", result);
         if (result.status === "success") {
-          button.textContent = "Booked! ✓";
+          button.textContent = `Booked ${formatBookingDay(bookingDate)} ✓`;
           saveToHistoryLog(className, "Group", bookingDate.toISOString());
 
 
@@ -160,9 +180,9 @@ document.getElementById('booking-section').addEventListener('click', function(ev
       })
       .catch(netError => {
         console.error("Network connection error:", netError);
-        button.textContent = "Booked! ✓";
-        button.style.backgroundColor = "#28a745";
-        button.style.color = "white";
+        alert(BOOKING_UNCONFIRMED_MESSAGE);
+        button.textContent = originalText;
+        button.disabled = false;
       });
 
     } catch (err) {
@@ -198,6 +218,13 @@ function bookIndividualSession() {
   
   try {
     const startDateTime = new Date(`${chosenDate}T${chosenTime}:00`);
+    if (startDateTime <= new Date()) {
+      alert("That time has already passed. Please choose a later time.");
+      bookBtn.textContent = originalText;
+      bookBtn.disabled = false;
+      populateSessionTimes();
+      return;
+    }
     const endDateTime = new Date(startDateTime.getTime() + (60 * 60 * 1000));
     
     const memberName = localStorage.getItem('iron_pulse_name') || 'Gym Member';
@@ -239,9 +266,10 @@ function bookIndividualSession() {
       }
     })
     .catch(netError => {
-      console.warn("Handled Google redirect exception. Syncing display state...", netError);
-      handleBookingSuccess(bookBtn, originalText, dateInput, timeSelect);
-      
+      console.error("Session booking not confirmed:", netError);
+      alert(BOOKING_UNCONFIRMED_MESSAGE);
+      bookBtn.textContent = originalText;
+      bookBtn.disabled = false;
     });
     
   } catch (err) {
@@ -263,7 +291,7 @@ function handleBookingSuccess(button, originalText, dateInput, timeSelect) {
     button.style.color = "";
     button.disabled = false;
     if (dateInput) dateInput.value = "";
-    if (timeSelect) timeSelect.value = "";
+    if (timeSelect) populateSessionTimes();
   }, 4000);
 }
 
@@ -884,6 +912,43 @@ function populateSessionDates() {
 }
 
 document.addEventListener("DOMContentLoaded", populateSessionDates);
+
+// Offer only times when the gym is open on the chosen day and that haven't passed
+function populateSessionTimes() {
+  const dateSelect = document.getElementById("session-date");
+  const timeSelect = document.getElementById("session-time");
+  if (!dateSelect || !timeSelect) return;
+
+  const addOption = (value, text) => {
+    const option = document.createElement("option");
+    option.value = value;
+    option.textContent = text;
+    timeSelect.appendChild(option);
+    return option;
+  };
+
+  timeSelect.innerHTML = "";
+  const placeholder = addOption("", "Choose a date first...");
+  placeholder.disabled = true;
+  placeholder.selected = true;
+  if (!dateSelect.value) return;
+
+  const now = new Date();
+  const day = new Date(`${dateSelect.value}T00:00:00`).getDay();
+  const hours = (day === 0 || day === 6) ? WEEKEND_SESSION_HOURS : WEEKDAY_SESSION_HOURS;
+
+  for (let hour = hours.first; hour <= hours.last; hour++) {
+    const value = `${String(hour).padStart(2, '0')}:00`;
+    if (new Date(`${dateSelect.value}T${value}:00`) <= now) continue;
+    addOption(value, `${String(hour % 12 || 12).padStart(2, '0')}:00 ${hour < 12 ? "AM" : "PM"}`);
+  }
+
+  placeholder.textContent = timeSelect.options.length > 1
+    ? "Choose an hour..."
+    : "No times left on this day";
+}
+
+document.getElementById("session-date")?.addEventListener("change", populateSessionTimes);
 
 // =========================================================================
 // 11. CLOUD HISTORY SYNC (PULLS LOGS FROM GOOGLE SHEETS ON LOGIN)
