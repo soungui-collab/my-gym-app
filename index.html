@@ -362,6 +362,10 @@
   .goal-buttons button { background: #262626; border: 1px solid #3a3a3a; color: #ffffff; border-radius: 6px; min-height: 40px; padding: 0 12px; font-size: 0.82rem; cursor: pointer; }
   .goal-update { display: flex; gap: 8px; margin-top: 8px; }
   .goal-update input { flex: 1; min-width: 0; }
+  .question { border: none; margin: 0 0 18px; padding: 0; min-width: 0; }
+  .question legend { padding: 0; margin-bottom: 8px; font-size: 0.95rem; line-height: 1.4; }
+  .question label { display: flex; align-items: center; gap: 10px; min-height: 40px; font-size: 0.95rem; cursor: pointer; }
+  .question input[type="radio"], .question input[type="checkbox"] { width: 20px; height: 20px; margin: 0; flex: none; accent-color: var(--accent-color); }
   .goal-numbers { display: grid; grid-template-columns: repeat(3, 1fr); gap: 8px; }
   .member-alert { display: flex; width: 100%; align-items: center; gap: 10px; text-align: left; background: #1f2833; border: 1px solid #45f3ff; color: #ffffff; border-radius: 10px; padding: 12px 14px; margin-bottom: 10px; font: inherit; font-size: 0.9rem; cursor: pointer; }
   </style>
@@ -471,7 +475,8 @@
     <span id="dm-unread-badge" style="display: none; background: #45f3ff; color: #0b0c10; border-radius: 50%; padding: 2px 7px; font-size: 0.75rem; font-weight: 700; margin-left: 6px;">0</span>
   </button>
   <button id="open-suggestion-btn" class="action-btn" onclick="openUpgradeModal('suggestion-modal')">💡 Suggestion Box</button>
-  <button id="enable-notifications-btn" onclick="requestNotificationPermission()" style="width: auto; margin: 4px auto 0 auto; padding: 8px 16px; background-color: #1f2833; border: 1px solid #45f3ff33; color: var(--text-muted); border-radius: 20px; font-size: 0.8rem; font-weight: 600; cursor: pointer;">🔔 Enable Class Reminders</button>
+  <button id="open-questionnaire-btn" class="action-btn" onclick="openQuestionnaire()" style="display: none;">📝 Questionnaire</button>
+  <button type="button" id="email-reminders-btn" onclick="toggleEmailReminders()" style="display: none; width: auto; min-height: 40px; margin: 4px auto 0 auto; padding: 8px 16px; background-color: #1f2833; border: 1px solid #45f3ff33; color: #ffffff; border-radius: 20px; font-size: 0.85rem; cursor: pointer;"></button>
 </div>
 
 
@@ -515,7 +520,42 @@
 
       <button id="book-session-btn" class="action-btn" onclick="bookIndividualSession()" style="margin-top: 8px;">Book Gym Slot</button>
     </div>
- <div id="booking-section" class="card">
+    <div id="booking-section" class="card">
+  <h2>Book Gym Classes</h2>
+  
+  <div class="class-item">
+    <div class="class-info">
+      <h3>HIIT Built to Last Strength</h3>
+      <p>Tuesday • 06:00 PM • High Intensity</p>
+    </div>
+    <button class="book-btn">Book</button>
+  </div>
+
+  <div class="class-item">
+    <div class="class-info">
+      <h3>HIIT Women's Wednesday</h3>
+      <p>Wednesday • 06:30 PM • High Intensity</p>
+    </div>
+    <button class="book-btn">Book</button>
+  </div>
+
+  <div class="class-item">
+    <div class="class-info">
+      <h3>HIIT Lean Body Shred</h3>
+      <p>Thursday • 06:00 PM • High Intensity</p>
+    </div>
+    <button class="book-btn">Book</button>
+  </div>
+
+  <div class="class-item">
+    <div class="class-info">
+      <h3>Super Strength Saturday</h3>
+      <p>Saturday • 11:00 AM • Strength Focus</p>
+    </div>
+    <button class="book-btn">Book</button>
+  </div>
+    </div>
+
     <!-- =========================================================================
          G. DAILY NUTRITION TRACKER BLOCK
          ========================================================================= -->
@@ -527,6 +567,7 @@
     <div>
       <span style="font-size: 0.8rem; color: var(--text-muted); display: block; text-transform: uppercase;">Logged Today</span>
       <span id="total-calories" style="font-size: 1.4rem; font-weight: bold; color: var(--text-color);">0</span> <span style="font-size: 0.85rem; color: var(--text-muted);">kcal</span>
+      <span id="total-macros" style="display: block; font-size: 0.8rem; color: var(--text-muted);"></span>
     </div>
     <button class="action-btn" onclick="resetNutritionTracker()" style="width: auto; padding: 6px 12px; font-size: 0.8rem; background: #262626; border: 1px solid var(--border-color);">Reset Day</button>
   </div>
@@ -681,43 +722,6 @@
       </div>
     </div>
 
-     
-    
-  <h2>Book Gym Classes</h2>
-  
-  <div class="class-item">
-    <div class="class-info">
-      <h3>HIIT Built to Last Strength</h3>
-      <p>Tuesday • 06:00 PM • High Intensity</p>
-    </div>
-    <button class="book-btn">Book</button>
-  </div>
-
-  <div class="class-item">
-    <div class="class-info">
-      <h3>HIIT Women's Wednesday</h3>
-      <p>Wednesday • 06:30 PM • High Intensity</p>
-    </div>
-    <button class="book-btn">Book</button>
-  </div>
-
-  <div class="class-item">
-    <div class="class-info">
-      <h3>HIIT Lean Body Shred</h3>
-      <p>Thursday • 06:00 PM • High Intensity</p>
-    </div>
-    <button class="book-btn">Book</button>
-  </div>
-
-  <div class="class-item">
-    <div class="class-info">
-      <h3>Super Strength Saturday</h3>
-      <p>Saturday • 11:00 AM • Strength Focus</p>
-    </div>
-    <button class="book-btn">Book</button>
-  </div>
-</div>
-
 
             <button class="logout-btn" onclick="secureLogout()">Log Out Account</button>
 
@@ -793,6 +797,20 @@
       </div>
       <p id="goal-error" class="upgrade-error"></p>
       <button type="submit" class="action-btn">Save Goal</button>
+    </form>
+  </div>
+</div>
+
+<!-- QUESTIONNAIRE (questions come from the Questionnaire tab in the member sheet) -->
+<div id="questionnaire-modal" class="modal-overlay">
+  <div class="modal-box">
+    <button type="button" class="upgrade-close" aria-label="Close" onclick="closeUpgradeModal('questionnaire-modal')">&times;</button>
+    <h2>Questionnaire</h2>
+    <p class="upgrade-note">This helps your coach plan for you. Only your coaches see your answers, and you can change them any time.</p>
+    <form id="questionnaire-form">
+      <div id="questionnaire-questions"></div>
+      <p id="questionnaire-status" class="upgrade-note" role="status"></p>
+      <button type="submit" id="questionnaire-send" class="action-btn">Save Answers</button>
     </form>
   </div>
 </div>
