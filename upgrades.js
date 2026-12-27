@@ -1,6 +1,7 @@
 // =========================================================================
-// PROGRESS, GOALS, BADGES, ALERTS AND SUGGESTION BOX
-// Goals and badges are saved on the member's own device.
+// PROGRESS, GOALS, BADGES, ALERTS, REMINDERS, QUESTIONNAIRE AND SUGGESTION BOX
+// Goals and badges are kept on the phone and copied to the member sheet,
+// so they follow the member to a new phone.
 // =========================================================================
 const POINTS = { booking: 10, foodDay: 5, goalUpdate: 5, goalReached: 50 };
 const POINTS_PER_LEVEL = 100;
@@ -48,7 +49,7 @@ function isLoggedIn() {
 }
 
 function clearMemberProgressData() {
-  ["goals", "badges", "upcoming"].forEach(kind => localStorage.removeItem(memberKey(kind)));
+  ["goals", "badges", "upcoming", "fooddays"].forEach(kind => localStorage.removeItem(memberKey(kind)));
 }
 
 // Small helper so member text is always added as text, never as page code
@@ -67,12 +68,114 @@ function closeUpgradeModal(id) {
   document.getElementById(id).style.display = "none";
 }
 
+// ---------- Saving to the member sheet ----------
+let progressSaveTimer = null;
+let questionnaireState = "none";
+
+// Deleted goals stay in the list, marked deleted, so another phone doesn't bring them back
+function activeGoals() {
+  return readList(memberKey("goals")).filter(goal => !goal.deleted);
+}
+
+function saveGoals(goals) {
+  saveList(memberKey("goals"), goals);
+  scheduleProgressSave();
+}
+
+function saveBadges(badges) {
+  if (JSON.stringify(badges) === JSON.stringify(readList(memberKey("badges")))) return;
+  saveList(memberKey("badges"), badges);
+  scheduleProgressSave();
+}
+
+function scheduleProgressSave() {
+  clearTimeout(progressSaveTimer);
+  progressSaveTimer = setTimeout(pushProgress, 1500);
+}
+
+function pushProgress() {
+  if (!isLoggedIn()) return;
+  callScript({
+    action: "saveProgress",
+    goals: readList(memberKey("goals")),
+    badges: readList(memberKey("badges"))
+  }).catch(err => console.warn("Progress will be saved next time the app opens:", err));
+}
+
+// Keeps the newest version of each goal, and every badge from either place
+function mergeGoals(mine, saved) {
+  const byId = new Map();
+  [...saved, ...mine].forEach(goal => {
+    const other = byId.get(goal.id);
+    if (!other || (goal.changed || 0) > (other.changed || 0)) byId.set(goal.id, goal);
+  });
+  return [...byId.values()].sort((a, b) => b.id - a.id);
+}
+
+function mergeBadges(mine, saved) {
+  const byId = new Map();
+  [...saved, ...mine].forEach(badge => {
+    const other = byId.get(badge.id);
+    byId.set(badge.id, { id: badge.id, seen: Boolean(badge.seen || other?.seen) });
+  });
+  return [...byId.values()];
+}
+
+async function syncProgressFromCloud() {
+  if (!isLoggedIn()) return;
+  try {
+    const result = await callScript({ action: "getProgress" });
+    if (result.status !== "success" || !isLoggedIn()) return;
+
+    const goals = mergeGoals(readList(memberKey("goals")), result.goals);
+    const badges = mergeBadges(readList(memberKey("badges")), result.badges);
+    saveList(memberKey("goals"), goals);
+    saveList(memberKey("badges"), badges);
+    localStorage.setItem(memberKey("fooddays"), result.foodDays);
+    if (JSON.stringify([goals, badges]) !== JSON.stringify([result.goals, result.badges])) scheduleProgressSave();
+
+    questionnaireState = result.questionnaire;
+    document.getElementById("open-questionnaire-btn").style.display = questionnaireState === "none" ? "none" : "";
+    showReminderChoice(result.reminders, result.hasEmail);
+    renderProgress();
+  } catch (err) {
+    console.warn("Using the progress saved on this phone:", err);
+  }
+}
+
+// ---------- Email reminders ----------
+function showReminderChoice(choice, hasEmail) {
+  const button = document.getElementById("email-reminders-btn");
+  button.style.display = "block";
+  button.dataset.choice = choice;
+  button.disabled = !hasEmail;
+  button.textContent = hasEmail
+    ? `🔔 Email Reminders: ${choice === "off" ? "Off" : "On"}`
+    : "🔔 No email on file for reminders. Ask your coach to add it.";
+}
+
+async function toggleEmailReminders() {
+  const button = document.getElementById("email-reminders-btn");
+  const wanted = button.dataset.choice === "off" ? "on" : "off";
+  button.disabled = true;
+  try {
+    const result = await callScript({ action: "setReminders", reminders: wanted });
+    if (result.status !== "success") throw new Error(result.message);
+    button.dataset.choice = result.reminders;
+  } catch (err) {
+    console.error("Reminder choice not saved:", err);
+    alert("We couldn't save that. Please try again in a moment.");
+  }
+  showReminderChoice(button.dataset.choice, true);
+}
+
 // ---------- Points and badges ----------
 function getMemberStats() {
-  const goals = readList(memberKey("goals"));
+  const goals = activeGoals();
   const foodPrefix = `${memberKey("cals")}_`;
-  const foodDays = Object.keys(localStorage)
+  const foodDaysHere = Object.keys(localStorage)
     .filter(key => key.startsWith(foodPrefix) && readList(key).length > 0).length;
+  const foodDays = Math.max(foodDaysHere, Number(localStorage.getItem(memberKey("fooddays"))) || 0);
 
   return {
     bookings: readList(getHistoryLogKey()).length,
@@ -109,7 +212,7 @@ function renderProgress() {
     item.append(el("small", "", isEarned ? "Earned" : `${Math.min(stats[badge.stat], badge.need)} of ${badge.need}`));
     list.appendChild(item);
   });
-  saveList(memberKey("badges"), earned);
+  saveBadges(earned);
 
   renderGoals();
   renderAlerts();
@@ -127,14 +230,15 @@ function updateGoal(id, change) {
   const goal = goals.find(item => item.id === id);
   if (!goal) return;
   change(goal);
-  saveList(memberKey("goals"), goals);
+  goal.changed = Date.now();
+  saveGoals(goals);
   renderProgress();
 }
 
 function renderGoals() {
   const list = document.getElementById("goal-list");
   list.innerHTML = "";
-  const goals = readList(memberKey("goals")).sort((a, b) => Number(a.done) - Number(b.done));
+  const goals = activeGoals().sort((a, b) => Number(a.done) - Number(b.done));
   if (goals.length === 0) {
     list.appendChild(el("p", "upgrade-note", "No goals yet. Set one to start tracking it."));
     return;
@@ -192,7 +296,8 @@ function renderGoals() {
     if (!goal.done) addButton("Mark as reached", () => updateGoal(goal.id, saved => { saved.done = true; }));
     addButton("Delete", () => {
       if (!confirm("Delete this goal?")) return;
-      saveList(memberKey("goals"), readList(memberKey("goals")).filter(saved => saved.id !== goal.id));
+      saveGoals(readList(memberKey("goals")).map(saved =>
+        saved.id === goal.id ? { id: goal.id, deleted: true, changed: Date.now() } : saved));
       renderProgress();
     });
     item.appendChild(buttons);
@@ -236,9 +341,10 @@ document.getElementById("goal-form").addEventListener("submit", event => {
     unit: value("goal-unit"),
     finishBy: value("goal-date"),
     updates: 0,
-    done: false
+    done: false,
+    changed: Date.now()
   });
-  saveList(memberKey("goals"), goals);
+  saveGoals(goals);
   closeUpgradeModal("goal-modal");
   renderProgress();
 });
@@ -281,6 +387,10 @@ function renderAlerts() {
   const posts = shownCount("comm-unread-badge");
   if (posts) addAlert(`💬 ${posts} new community ${posts === 1 ? "post" : "posts"}. Tap to see.`, openCommunityModal);
 
+  if (questionnaireState === "new" && getActiveRole() !== "Coach") {
+    addAlert("📝 Your coach has a few questions for you. Tap to answer.", openQuestionnaire);
+  }
+
   const now = new Date();
   readList(memberKey("upcoming"))
     .map(item => ({ name: item.name, start: new Date(item.start) }))
@@ -293,7 +403,7 @@ function renderAlerts() {
     const badge = BADGES.find(entry => entry.id === item.id);
     if (!badge) return;
     addAlert(`${badge.icon} You earned a badge: ${badge.name}. Tap to see it.`, () => {
-      saveList(memberKey("badges"), readList(memberKey("badges"))
+      saveBadges(readList(memberKey("badges"))
         .map(saved => saved.id === item.id ? { ...saved, seen: true } : saved));
       renderAlerts();
       document.getElementById("progress-section").scrollIntoView({ behavior: "smooth" });
@@ -310,6 +420,93 @@ function refreshAlerts() {
 
 setInterval(refreshAlerts, ALERT_REFRESH_MS);
 document.addEventListener("visibilitychange", refreshAlerts);
+
+// ---------- Questionnaire ----------
+let questionnaireQuestions = [];
+
+async function openQuestionnaire() {
+  const box = document.getElementById("questionnaire-questions");
+  const status = document.getElementById("questionnaire-status");
+  const send = document.getElementById("questionnaire-send");
+  box.innerHTML = "";
+  status.textContent = "Loading...";
+  send.disabled = true;
+  openUpgradeModal("questionnaire-modal");
+  try {
+    const result = await callScript({ action: "getQuestionnaire" });
+    if (result.status !== "success") throw new Error(result.message);
+    questionnaireQuestions = result.questions;
+    box.innerHTML = "";
+    result.questions.forEach((question, index) =>
+      box.appendChild(buildQuestion(question, index, result.answers[question.question] || "")));
+    status.textContent = "";
+    send.disabled = false;
+  } catch (err) {
+    console.error("Questionnaire not loaded:", err);
+    status.textContent = "We couldn't load the questions. Please close this and try again.";
+  }
+}
+
+function buildQuestion(question, index, answer) {
+  const field = el("fieldset", "question");
+  const label = question.question + (question.required ? "" : " (optional)");
+  field.appendChild(el("legend", "", label));
+
+  if (question.type === "one" || question.type === "many") {
+    const chosen = question.type === "many" ? answer.split("; ") : [answer];
+    question.choices.forEach(choice => {
+      const row = el("label");
+      const input = el("input");
+      input.type = question.type === "one" ? "radio" : "checkbox";
+      input.name = `question-${index}`;
+      input.value = choice;
+      input.checked = chosen.includes(choice);
+      row.append(input, choice);
+      field.appendChild(row);
+    });
+  } else {
+    const input = el(question.type === "long" ? "textarea" : "input", "upgrade-input");
+    input.name = `question-${index}`;
+    input.maxLength = 1500;
+    if (question.type === "long") input.rows = 3;
+    input.setAttribute("aria-label", label);
+    input.value = answer;
+    field.appendChild(input);
+  }
+  return field;
+}
+
+document.getElementById("questionnaire-form").addEventListener("submit", async event => {
+  event.preventDefault();
+  const status = document.getElementById("questionnaire-status");
+  const send = document.getElementById("questionnaire-send");
+  const form = new FormData(event.target);
+  const answers = {};
+  questionnaireQuestions.forEach((question, index) => {
+    answers[question.question] = form.getAll(`question-${index}`).join("; ").trim();
+  });
+
+  const missing = questionnaireQuestions.find(question => question.required && !answers[question.question]);
+  if (missing) {
+    status.textContent = `Please answer: ${missing.question}`;
+    return;
+  }
+
+  send.disabled = true;
+  status.textContent = "Saving...";
+  try {
+    const result = await callScript({ action: "saveQuestionnaire", answers });
+    if (result.status !== "success") throw new Error(result.message);
+    questionnaireState = "done";
+    status.textContent = "Thank you! Your answers were saved.";
+    renderAlerts();
+  } catch (err) {
+    console.error("Questionnaire not saved:", err);
+    status.textContent = "We couldn't confirm that was saved. Please try again in a moment.";
+  } finally {
+    send.disabled = false;
+  }
+});
 
 // ---------- Suggestion box (arrives as a message in the coach inbox) ----------
 document.getElementById("suggestion-form").addEventListener("submit", async event => {

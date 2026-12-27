@@ -6,9 +6,6 @@ const GOOGLE_API_URL = "https://script.google.com/macros/s/AKfycbzCqCk9fmNXAwLgp
 // =========================================================================
 const TOKEN_KEY = "iron_pulse_token";
 const LOGIN_NOTICE_KEY = "iron_pulse_login_notice";
-// What the older Google script answers when it only knows an action as a web address request
-const OLD_SCRIPT_REPLY = "Invalid action routing parameter received.";
-
 async function callScript(payload) {
   const token = localStorage.getItem(TOKEN_KEY) || "";
   const response = await fetch(GOOGLE_API_URL, {
@@ -16,13 +13,7 @@ async function callScript(payload) {
     headers: { "Content-Type": "text/plain;charset=utf-8" },
     body: JSON.stringify({ ...payload, token })
   });
-  let result = await response.json();
-
-  // Remove this once the new Google script is in place
-  if (result.message === OLD_SCRIPT_REPLY) {
-    const oldResponse = await fetch(`${GOOGLE_API_URL}?${new URLSearchParams(payload)}`);
-    result = await oldResponse.json();
-  }
+  const result = await response.json();
 
   if (result.code === "login_required") {
     requireLogin();
@@ -775,7 +766,7 @@ function saveToHistoryLog(sessionName, typeLabel, scheduledStartISO = "") {
 // =========================================================================
 function getTrackerDateKey() {
   const user = localStorage.getItem("iron_pulse_username") || "anon";
-  const dateString = new Date().toISOString().split('T')[0];
+  const dateString = new Date().toLocaleDateString('en-CA'); // The member's own day, as YYYY-MM-DD
   return `iron_pulse_cals_${user.replace(/[^a-zA-Z0-9]/g, '')}_${dateString}`;
 }
 
@@ -787,9 +778,11 @@ function loadNutritionTracker() {
   const savedData = JSON.parse(localStorage.getItem(getTrackerDateKey())) || [];
   listContainer.innerHTML = "";
   let totalCals = 0;
+  const macros = { protein: 0, carbs: 0, fats: 0 };
 
   savedData.forEach(item => {
     totalCals += item.calories;
+    Object.keys(macros).forEach(name => { macros[name] += Number(item[name]) || 0; });
     const itemRow = document.createElement("div");
     itemRow.style.display = "flex";
     itemRow.style.justifyContent = "space-between";
@@ -798,13 +791,15 @@ function loadNutritionTracker() {
     itemRow.style.borderBottom = "1px solid #ffffff05";
 
     itemRow.innerHTML = `
-      <span style="color: var(--text-muted);"><strong style="color: var(--accent-color); font-size: 0.75rem;">[${item.type}]</strong> ${item.description}</span>
+      <span style="color: var(--text-muted);"><strong style="color: var(--accent-color); font-size: 0.75rem;">[${escapeCommunityHTML(item.type)}]</strong> ${escapeCommunityHTML(item.description)}</span>
       <span style="font-weight: bold;">${item.calories} kcal</span>
     `;
     listContainer.appendChild(itemRow);
   });
 
   totalDisplay.textContent = totalCals;
+  document.getElementById("total-macros").textContent =
+    `Protein ${macros.protein} g, carbs ${macros.carbs} g, fats ${macros.fats} g`;
 }
 
 function addMealLog() {
@@ -820,6 +815,8 @@ function addMealLog() {
   const mealType = typeSelect.value;
   const description = descInput.value.trim();
   const calories = parseInt(calsInput.value, 10);
+  const macroInputs = ["protein", "carbs", "fats"].map(name => document.getElementById(`meal-${name}`));
+  const [protein, carbs, fats] = macroInputs.map(input => Number(input.value) || 0);
 
   const dateKey = getTrackerDateKey();
   const currentLogs = JSON.parse(localStorage.getItem(dateKey)) || [];
@@ -827,12 +824,14 @@ function addMealLog() {
   currentLogs.push({
     type: mealType,
     description: description,
-    calories: calories
+    calories: calories,
+    protein, carbs, fats
   });
 
   localStorage.setItem(dateKey, JSON.stringify(currentLogs));
   descInput.value = "";
   calsInput.value = "";
+  macroInputs.forEach(input => { input.value = ""; });
   loadNutritionTracker();
 
   // Sync silently to Google Sheets
@@ -843,7 +842,8 @@ function addMealLog() {
     username: localStorage.getItem("iron_pulse_username") || "anon",
     mealType: mealType,
     description: description,
-    calories: calories
+    calories: calories,
+    protein, carbs, fats
   });
 }
 
@@ -990,6 +990,7 @@ window.setupDashboardView = function(id, name, username, role) {
   loadNutritionTracker();
   loadHistoryLog();
   syncHistoryFromCloud();
+  syncProgressFromCloud();
 };
 
 // =========================================================================
@@ -1038,58 +1039,6 @@ async function deleteMemberAccount() {
 }
 
 window.deleteMemberAccount = deleteMemberAccount;
-// =========================================================================
-// 13. PUSH NOTIFICATION PERMISSION & LOCAL REMINDER HANDLER
-// =========================================================================
-async function requestNotificationPermission() {
-  const notifBtn = document.getElementById("enable-notifications-btn");
-
-  if (!("Notification" in window)) {
-    alert("This browser does not support push notifications. On iPhone, make sure you have added the app to your Home Screen first.");
-    return;
-  }
-
-  try {
-    const permission = await Notification.requestPermission();
-
-    if (permission === "granted") {
-      if (notifBtn) {
-        notifBtn.textContent = "🔔 Reminders Active ✓";
-        notifBtn.style.backgroundColor = "#28a745";
-        notifBtn.style.borderColor = "#28a745";
-        notifBtn.disabled = true;
-      }
-
-      // Send a welcome confirmation notification through the active Service Worker
-      if ("serviceWorker" in navigator) {
-        const registration = await navigator.serviceWorker.ready;
-        registration.showNotification("Soungui Fitness", {
-          body: "Class reminders and booking alerts are now active!",
-          icon: "/my-gym-app/logo.png",
-          badge: "/my-gym-app/logo.png"
-        });
-      }
-    } else if (permission === "denied") {
-      alert("Notifications are blocked. You can enable them anytime in your browser or phone settings.");
-    }
-  } catch (err) {
-    console.error("Notification permission error:", err);
-  }
-}
-
-// Automatically update the button if permission was already granted previously
-document.addEventListener("DOMContentLoaded", () => {
-  const notifBtn = document.getElementById("enable-notifications-btn");
-  if (notifBtn && "Notification" in window && Notification.permission === "granted") {
-    notifBtn.textContent = "🔔 Reminders Active ✓";
-    notifBtn.style.backgroundColor = "#28a745";
-    notifBtn.style.borderColor = "#28a745";
-    notifBtn.disabled = true;
-  }
-});
-
-window.requestNotificationPermission = requestNotificationPermission;
-
 function renderGoogleSheet(data, containerElement) {
   let html = `<h3 style="margin-bottom: 12px;">${data.title}</h3>
     <div style="overflow-x: auto;">
