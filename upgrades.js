@@ -323,17 +323,12 @@ document.getElementById("suggestion-form").addEventListener("submit", async even
   button.disabled = true;
   status.textContent = "Sending...";
   try {
-    const response = await fetch(GOOGLE_API_URL, {
-      method: "POST",
-      headers: { "Content-Type": "text/plain;charset=utf-8" },
-      body: JSON.stringify({
-        action: "sendDirectMessage",
-        sender: getActiveName(),
-        recipient: "Coach",
-        message: `💡 Suggestion: ${text}`
-      })
+    const result = await callScript({
+      action: "sendDirectMessage",
+      sender: getActiveName(),
+      recipient: "Coach",
+      message: `💡 Suggestion: ${text}`
     });
-    const result = await response.json();
     if (result.status !== "success" && result.success !== true) throw new Error(result.message);
     input.value = "";
     status.textContent = "Thank you! Your suggestion was sent.";

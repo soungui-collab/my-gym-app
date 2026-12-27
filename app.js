@@ -1,6 +1,56 @@
-const GOOGLE_APPS_SCRIPT_URL = "https://script.google.com/macros/s/AKfycbzCqCk9fmNXAwLgpHYPSbixHky2vJuabT4H1-WhjWzuHLW2cXMsiOvKE_RchAHp-bEA/exec";
-const GOOGLE_API_URL = "https://script.google.com/macros/s/AKfycbzCqCk9fmNXAwLgpHYPSbixHky2vJuabT4H1-WhjWzuHLW2cXMsiOvKE_RchAHp-bEA/exec"; 
-const GOOGLE_DOCS_API_URL = "https://script.google.com/macros/s/AKfycbwMiFc9utMC56DxxgSvJfT8usYSL4kAT0XgURxbVwr0YoWKhEadmuXpcBy-uKMi-l_N/exec";
+const GOOGLE_API_URL = "https://script.google.com/macros/s/AKfycbzCqCk9fmNXAwLgpHYPSbixHky2vJuabT4H1-WhjWzuHLW2cXMsiOvKE_RchAHp-bEA/exec";
+
+// =========================================================================
+// GOOGLE SCRIPT CONNECTION
+// Every request goes through callScript, which adds the member's login pass.
+// =========================================================================
+const TOKEN_KEY = "iron_pulse_token";
+const LOGIN_NOTICE_KEY = "iron_pulse_login_notice";
+// What the older Google script answers when it only knows an action as a web address request
+const OLD_SCRIPT_REPLY = "Invalid action routing parameter received.";
+
+async function callScript(payload) {
+  const token = localStorage.getItem(TOKEN_KEY) || "";
+  const response = await fetch(GOOGLE_API_URL, {
+    method: "POST",
+    headers: { "Content-Type": "text/plain;charset=utf-8" },
+    body: JSON.stringify({ ...payload, token })
+  });
+  let result = await response.json();
+
+  // Remove this once the new Google script is in place
+  if (result.message === OLD_SCRIPT_REPLY) {
+    const oldResponse = await fetch(`${GOOGLE_API_URL}?${new URLSearchParams(payload)}`);
+    result = await oldResponse.json();
+  }
+
+  if (result.code === "login_required") {
+    requireLogin();
+    throw new Error("Login required");
+  }
+  return result;
+}
+
+function clearLogin() {
+  [TOKEN_KEY, "iron_pulse_id", "iron_pulse_name", "iron_pulse_username", "iron_pulse_role"]
+    .forEach(key => localStorage.removeItem(key));
+}
+
+function requireLogin() {
+  if (!localStorage.getItem("iron_pulse_id")) return; // Already logged out
+  clearLogin();
+  sessionStorage.setItem(LOGIN_NOTICE_KEY, "1");
+  window.location.reload();
+}
+
+function showLoginNotice() {
+  if (!sessionStorage.getItem(LOGIN_NOTICE_KEY)) return;
+  sessionStorage.removeItem(LOGIN_NOTICE_KEY);
+  const notice = document.getElementById("login-notice");
+  if (notice) notice.style.display = "block";
+}
+
+document.addEventListener("DOMContentLoaded", showLoginNotice);
 
 let isLoginMode = true;
 
@@ -138,10 +188,6 @@ document.getElementById('booking-section').addEventListener('click', function(ev
       const memberEmail = localStorage.getItem('iron_pulse_username') || 'member@example.com';
       const memberId = localStorage.getItem('iron_pulse_id') || 'ID-TEMP';
       
-
-      // ⚠️ PUT YOUR ACTUAL ACCURATE GOOGLE SCRIPT DEPLOYMENT URL HERE
-      const webAppUrl = 'https://script.google.com/macros/s/AKfycbzCqCk9fmNXAwLgpHYPSbixHky2vJuabT4H1-WhjWzuHLW2cXMsiOvKE_RchAHp-bEA/exec';
-      
       const payload = {
         action: 'bookClass',
         name: memberName,
@@ -152,17 +198,7 @@ document.getElementById('booking-section').addEventListener('click', function(ev
         endTime: endDate.toISOString()
       };
 
-      console.log("Attempting to connect via POST to:", webAppUrl);
-
-      fetch(webAppUrl, {
-        method: 'POST',
-        mode: 'cors',
-        headers: {
-          'Content-Type': 'text/plain;charset=utf-8'
-        },
-        body: JSON.stringify(payload)
-      })
-      .then(response => response.json())
+      callScript(payload)
       .then(result => {
         console.log("Server response:", result);
         if (result.status === "success") {
@@ -231,7 +267,6 @@ function bookIndividualSession() {
     const memberEmail = localStorage.getItem('iron_pulse_username') || 'member@example.com';
     const memberId = localStorage.getItem('iron_pulse_id') || 'ID-TEMP';
     
-    const webAppUrl = GOOGLE_API_URL; // 🍏 Points the scheduling engine to your Chatbot script!
  
     
     const payload = {
@@ -244,15 +279,7 @@ function bookIndividualSession() {
       endTime: endDateTime.toISOString()
     };
     
-    fetch(webAppUrl, {
-      method: 'POST',
-      mode: 'cors',
-      headers: {
-        'Content-Type': 'text/plain;charset=utf-8'
-      },
-      body: JSON.stringify(payload)
-    })
-    .then(response => response.json())
+    callScript(payload)
     .then(result => {
       if (result.status === "success") {
         handleBookingSuccess(bookBtn, originalText, dateInput, timeSelect);
@@ -339,13 +366,7 @@ async function handleAuthAction() {
   // ==========================================
   if (isLoginMode) {
     try {
-      const loginUrl = `${GOOGLE_API_URL}?username=${encodeURIComponent(username)}&password=${encodeURIComponent(password)}`;
-
-      const response = await fetch(loginUrl, {
-        method: 'GET'
-      });
-      
-      const result = await response.json();
+      const result = await callScript({ action: "login", username, password });
 
       if (result.success) {
   const displayName = result.user.ClientName || username;
@@ -353,6 +374,9 @@ async function handleAuthAction() {
 const userRole = result.user.Role || "Member";
 
   localStorage.setItem("iron_pulse_role", userRole);
+  if (result.token) localStorage.setItem(TOKEN_KEY, result.token);
+  const loginNotice = document.getElementById("login-notice");
+  if (loginNotice) loginNotice.style.display = "none";
   // 1. Secure profile keys in local storage
   localStorage.setItem("iron_pulse_id", memberId);
   localStorage.setItem("iron_pulse_name", displayName);
@@ -397,13 +421,13 @@ const userRole = result.user.Role || "Member";
     }
 
     try {
-      const regUrl = `${GOOGLE_API_URL}?action=registerUser&Username=${encodeURIComponent(username)}&Password=${encodeURIComponent(password)}&Name=${encodeURIComponent(name)}&Email=${encodeURIComponent(email)}`;
-      
-      const response = await fetch(regUrl, {
-        method: 'GET'
+      const result = await callScript({
+        action: "registerUser",
+        Username: username,
+        Password: password,
+        Name: name,
+        Email: email
       });
-
-      const result = await response.json();
 
       if (result.success) {
         alert("Account created securely! You can now log in.");
@@ -417,7 +441,7 @@ const userRole = result.user.Role || "Member";
           toggleBtn.click(); 
         }
       } else {
-        alert("Registration Error: " + (result.error || "Failed to finalize registration."));
+        alert("Registration Error: " + (result.error || result.message || "Failed to finalize registration."));
       }
 
     } catch (e) {
@@ -455,15 +479,10 @@ async function sendResetCode() {
   statusEl.innerText = "Sending reset code...";
 
   try {
-    const response = await fetch(GOOGLE_API_URL, {
-      method: "POST",
-      body: JSON.stringify({
-        action: "forgotPassword",
-        email: email
-      })
+    const result = await callScript({
+      action: "forgotPassword",
+      email: email
     });
-
-    const result = await response.json();
     statusEl.innerText = result.message;
 
     if (result.status === "success") {
@@ -490,17 +509,12 @@ async function submitNewPassword() {
   statusEl.innerText = "Updating password...";
 
   try {
-    const response = await fetch(GOOGLE_API_URL, {
-      method: "POST",
-      body: JSON.stringify({
-        action: "resetPassword",
-        email: email,
-        code: code,
-        newPassword: newPassword
-      })
+    const result = await callScript({
+      action: "resetPassword",
+      email: email,
+      code: code,
+      newPassword: newPassword
     });
-
-    const result = await response.json();
     statusEl.innerText = result.message;
 
     if (result.status === "success") {
@@ -526,8 +540,7 @@ async function loadAssessmentPlan() {
   displayContainer.innerHTML = "<p class='loading-text'>Retrieving recent biometric milestone metrics...</p>";
 
   try {
-    const response = await fetch(`${GOOGLE_API_URL}?action=fetchDoc&username=${encodeURIComponent(username)}&docType=assessment`);
-    const result = await response.json();
+    const result = await callScript({ action: "fetchDoc", username, docType: "assessment" });
 
         if (result.status === "success") {
       if (result.type === "sheet") {
@@ -632,8 +645,7 @@ async function loadDocumentStreamIntoElement(docType, displayContainer) {
   const username = localStorage.getItem("iron_pulse_username");
   
   try {
-    const response = await fetch(`${GOOGLE_API_URL}?action=fetchDoc&username=${encodeURIComponent(username)}&docType=${docType}`);
-    const result = await response.json();
+    const result = await callScript({ action: "fetchDoc", username, docType });
 
         if (result.status === "success") {
       if (result.html) {
@@ -846,23 +858,13 @@ function resetNutritionTracker() {
 // 9. BACKGROUND GOOGLE SHEETS SYNC HELPER
 // =========================================================================
 function syncDataToGoogleSheets(payload) {
-  fetch(GOOGLE_API_URL, {
-    method: 'POST',
-    mode: 'cors',
-    headers: {
-      'Content-Type': 'text/plain;charset=utf-8'
-    },
-    body: JSON.stringify(payload)
-  })
-  .then(res => res.json())
+  callScript(payload)
   .then(data => console.log(`Synced ${payload.action} to Google Sheets:`, data))
   .catch(err => console.warn(`Handled redirect during ${payload.action} sync:`, err));
 }
 
 function secureLogout() {
-  localStorage.removeItem("iron_pulse_id");
-  localStorage.removeItem("iron_pulse_name");
-  localStorage.removeItem("iron_pulse_username");
+  clearLogin();
   window.location.reload();
 }
 
@@ -959,9 +961,7 @@ async function syncHistoryFromCloud() {
   if (!username) return;
 
   try {
-    const fetchUrl = `${GOOGLE_API_URL}?action=fetchHistory&username=${encodeURIComponent(username)}`;
-    const response = await fetch(fetchUrl, { method: 'GET' });
-    const data = await response.json();
+    const data = await callScript({ action: "fetchHistory", username });
 
     if (data.status === "success") {
       // 1. Update local storage with cloud sessions and re-render
@@ -1009,18 +1009,14 @@ async function deleteMemberAccount() {
   }
 
   try {
-    const deleteUrl = `${GOOGLE_API_URL}?action=deleteUser&username=${encodeURIComponent(username)}`;
-    const response = await fetch(deleteUrl, { method: 'GET' });
-    const result = await response.json();
+    const result = await callScript({ action: "deleteUser", username });
 
     if (result.success) {
       // Wipe all local storage keys tied to this user
       localStorage.removeItem(getHistoryLogKey());
       localStorage.removeItem(getTrackerDateKey());
       clearMemberProgressData();
-      localStorage.removeItem("iron_pulse_id");
-      localStorage.removeItem("iron_pulse_name");
-      localStorage.removeItem("iron_pulse_username");
+      clearLogin();
 
       alert("Your account has been permanently deleted.");
       window.location.reload();
@@ -1122,10 +1118,7 @@ function renderGoogleSheet(data, containerElement) {
 }
 
 function toggleSheetCheckbox(sheetId, sheetName, row, col, isChecked) {
-  const url = `${GOOGLE_API_URL}?action=toggleCheckbox&sheetId=${encodeURIComponent(sheetId)}&sheetName=${encodeURIComponent(sheetName)}&row=${row}&col=${col}&checked=${isChecked}`;
-
-  fetch(url)
-    .then(res => res.json())
+  callScript({ action: "toggleCheckbox", sheetId, sheetName, row, col, checked: isChecked })
     .then(response => {
       if (response.status !== "success") {
         alert("Could not save checkbox: " + response.message);
@@ -1146,8 +1139,7 @@ document.addEventListener("change", async function(event) {
     const checked = target.checked;
 
     try {
-      const res = await fetch(`${GOOGLE_API_URL}?action=toggleCheckbox&sheetId=${encodeURIComponent(sheetId)}&sheetName=${encodeURIComponent(sheetName)}&row=${row}&col=${col}&checked=${checked}`);
-      const data = await res.json();
+      const data = await callScript({ action: "toggleCheckbox", sheetId, sheetName, row, col, checked });
       if (data.status !== "success") throw new Error(data.message);
     } catch (err) {
       console.error("Checkbox sync failed:", err);
@@ -1191,8 +1183,7 @@ async function loadCommunityPosts(silent = false) {
   }
 
   try {
-    const response = await fetch(`${GOOGLE_API_URL}?action=getCommunityPosts`);
-    const result = await response.json();
+    const result = await callScript({ action: "getCommunityPosts" });
 
     if (!result.success || !result.posts) return;
 
@@ -1314,19 +1305,12 @@ if (communityForm) {
       const payload = {
         action: "addCommunityPost",
         author: authorName,
-        role: "Member",
+        role: getActiveRole(),
         category: categoryInput ? categoryInput.value : "General",
         message: messageText
       };
 
-      // 2. CHANGED TO GOOGLE_API_URL
-      const response = await fetch(GOOGLE_API_URL, {
-        method: "POST",
-        headers: { "Content-Type": "text/plain;charset=utf-8" },
-        body: JSON.stringify(payload)
-      });
-
-      const result = await response.json();
+      const result = await callScript(payload);
       if (result.status === "success") {
         communityForm.reset();
         await loadCommunityPosts();
@@ -1355,12 +1339,7 @@ async function handleLikePost(postId, btnElem) {
   }
 
   try {
-    // 3. CHANGED TO GOOGLE_API_URL
-    await fetch(GOOGLE_API_URL, {
-      method: "POST",
-      headers: { "Content-Type": "text/plain;charset=utf-8" },
-      body: JSON.stringify({ action: "likePost", postId: postId })
-    });
+    await callScript({ action: "likePost", postId: postId });
   } catch (err) {
     console.error("Error liking post:", err);
   }
@@ -1371,13 +1350,7 @@ async function handleReportPost(postId, btnElem) {
   if (btnElem) btnElem.disabled = true;
 
   try {
-    // 4. CHANGED TO GOOGLE_API_URL
-    const response = await fetch(GOOGLE_API_URL, {
-      method: "POST",
-      headers: { "Content-Type": "text/plain;charset=utf-8" },
-      body: JSON.stringify({ action: "reportPost", postId: postId })
-    });
-    const result = await response.json();
+    const result = await callScript({ action: "reportPost", postId: postId });
     if (result.status === "success") {
       loadCommunityPosts(); // Refreshes feed and hides reported post automatically
     }
@@ -1419,8 +1392,7 @@ function applyUserRole(role) {
 
 async function loadMemberRoster() {
   try {
-    const res = await fetch(`${GOOGLE_API_URL}?action=getMemberRoster`);
-    const data = await res.json();
+    const data = await callScript({ action: "getMemberRoster" });
     if (data.success) {
       dmMemberRoster = data.members;
       populateDMMemberDropdown();
@@ -1460,9 +1432,7 @@ async function loadDirectMessages() {
   const role = getActiveRole();
 
   try {
-    const url = `${GOOGLE_API_URL}?action=getDirectMessages&user=${encodeURIComponent(user)}&role=${encodeURIComponent(role)}`;
-    const res = await fetch(url);
-    const data = await res.json();
+    const data = await callScript({ action: "getDirectMessages", user, role });
 
     if (data.success) {
       allDirectMessages = data.messages;
@@ -1577,15 +1547,11 @@ async function handleSendDM(e) {
   renderDMThread();
 
   try {
-    await fetch(GOOGLE_API_URL, {
-      method: "POST",
-      headers: { "Content-Type": "text/plain;charset=utf-8" },
-      body: JSON.stringify({
-        action: "sendDirectMessage",
-        sender: sender,
-        recipient: recipient,
-        message: text
-      })
+    await callScript({
+      action: "sendDirectMessage",
+      sender: sender,
+      recipient: recipient,
+      message: text
     });
     await loadDirectMessages();
   } catch (err) {
@@ -1601,14 +1567,10 @@ async function markDirectMessagesRead() {
   const role = getActiveRole();
 
   try {
-    await fetch(GOOGLE_API_URL, {
-      method: "POST",
-      headers: { "Content-Type": "text/plain;charset=utf-8" },
-      body: JSON.stringify({
-        action: "markDirectMessagesRead",
-        user: user,
-        role: role
-      })
+    await callScript({
+      action: "markDirectMessagesRead",
+      user: user,
+      role: role
     });
     const badge = document.getElementById("dm-unread-badge");
     if (badge) badge.style.display = "none";
@@ -1654,17 +1616,13 @@ async function handleReplySubmit(e, parentPostId) {
   if (btn) btn.disabled = true;
 
   try {
-    await fetch(GOOGLE_API_URL, {
-      method: "POST",
-      headers: { "Content-Type": "text/plain;charset=utf-8" },
-      body: JSON.stringify({
-        action: "addCommunityPost",
-        author: getActiveName(),
-        role: getActiveRole(),
-        category: "Reply",
-        message: message,
-        parentPostId: parentPostId
-      })
+    await callScript({
+      action: "addCommunityPost",
+      author: getActiveName(),
+      role: getActiveRole(),
+      category: "Reply",
+      message: message,
+      parentPostId: parentPostId
     });
     if (input) input.value = "";
     await loadCommunityPosts();
