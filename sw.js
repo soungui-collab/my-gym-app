@@ -1,4 +1,4 @@
-const CACHE_NAME = 'gym-app-v18';
+const CACHE_NAME = 'gym-app-v19';
 
 // Ensure all paths match your exact GitHub repository structure
 const ASSETS_TO_CACHE = [
@@ -39,7 +39,7 @@ self.addEventListener('fetch', (event) => {
   // Always bypass cache for non-GET requests, Google Apps Script, UNPKG CDN, and Open Food Facts API
     if (
     event.request.method !== 'GET' ||
-    event.request.url.includes('https://google.com') ||
+    event.request.url.includes('script.google.com') ||
     event.request.url.includes('googleusercontent.com') ||
     event.request.url.includes('unpkg.com') ||
     event.request.url.includes('jsdelivr.net') ||
