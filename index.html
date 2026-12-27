@@ -337,6 +337,33 @@
   }
 
   
+  
+  /* Progress, goals, alerts and suggestion box */
+  .upgrade-note { font-size: 0.85rem; color: var(--text-muted); margin: 8px 0 12px; }
+  .upgrade-error { font-size: 0.85rem; color: #ff6b6b; margin: 0 0 10px; }
+  .upgrade-heading { font-size: 0.95rem; margin: 18px 0 8px; }
+  .upgrade-input { width: 100%; padding: 12px; border: 1px solid #45f3ff33; background-color: #0b0c10; color: #ffffff; border-radius: 8px; box-sizing: border-box; font: inherit; font-size: 1rem; }
+  .upgrade-close { position: absolute; top: 8px; right: 8px; width: 44px; height: 44px; background: none; border: none; font-size: 1.5rem; color: var(--text-muted); cursor: pointer; }
+  .modal-box > h2 { margin: 0 40px 12px 0; font-size: 1.3rem; }
+  .progress-summary { display: flex; justify-content: space-between; align-items: baseline; color: var(--text-muted); font-size: 0.9rem; }
+  .progress-number { font-size: 1.6rem; font-weight: bold; color: #ffffff; }
+  .progress-track { height: 8px; border-radius: 4px; background: #2a2a2a; overflow: hidden; margin: 8px 0; }
+  .progress-fill { height: 100%; width: 0; background: var(--accent-color); }
+  .badge-list { display: grid; grid-template-columns: repeat(3, 1fr); gap: 8px; }
+  .badge-item { background: #0b0c10; border-radius: 8px; padding: 10px 6px; text-align: center; font-size: 0.75rem; color: #ffffff; }
+  .badge-item span { display: block; font-size: 1.5rem; margin-bottom: 4px; }
+  .badge-item small { display: block; color: var(--text-muted); margin-top: 2px; }
+  .badge-item.locked { color: var(--text-muted); }
+  .badge-item.locked span { filter: grayscale(1); opacity: 0.45; }
+  .goal-item { background: #0b0c10; border-radius: 8px; padding: 12px; margin-bottom: 10px; }
+  .goal-item strong { overflow-wrap: anywhere; }
+  .goal-item p { margin: 4px 0; font-size: 0.82rem; color: var(--text-muted); }
+  .goal-buttons { display: flex; flex-wrap: wrap; gap: 8px; margin-top: 8px; }
+  .goal-buttons button { background: #262626; border: 1px solid #3a3a3a; color: #ffffff; border-radius: 6px; min-height: 40px; padding: 0 12px; font-size: 0.82rem; cursor: pointer; }
+  .goal-update { display: flex; gap: 8px; margin-top: 8px; }
+  .goal-update input { flex: 1; min-width: 0; }
+  .goal-numbers { display: grid; grid-template-columns: repeat(3, 1fr); gap: 8px; }
+  .member-alert { display: flex; width: 100%; align-items: center; gap: 10px; text-align: left; background: #1f2833; border: 1px solid #45f3ff; color: #ffffff; border-radius: 10px; padding: 12px 14px; margin-bottom: 10px; font: inherit; font-size: 0.9rem; cursor: pointer; }
   </style>
 </head>
 <body>
@@ -419,6 +446,9 @@
           <span class="status-badge"><span class="status-dot"></span>Verified</span>
         </div>
       </div>
+<!-- New messages, posts, badges and upcoming bookings (filled by upgrades.js) -->
+<div id="member-alerts" aria-live="polite"></div>
+
 <!-- Coach-Only Indicator Banner -->
 <div id="coach-banner" style="display: none; background-color: #1f2833; border: 1px solid #45f3ff; border-radius: 10px; padding: 12px 16px; margin-top: 15px; justify-content: space-between; align-items: center;">
   <span style="color: #45f3ff; font-weight: 700; font-size: 0.9rem;">⚡ COACH MODE ACTIVE</span>
@@ -439,9 +469,26 @@
     📩 <span id="dm-btn-text">Coach Direct</span>
     <span id="dm-unread-badge" style="display: none; background: #45f3ff; color: #0b0c10; border-radius: 50%; padding: 2px 7px; font-size: 0.75rem; font-weight: 700; margin-left: 6px;">0</span>
   </button>
+  <button id="open-suggestion-btn" class="action-btn" onclick="openUpgradeModal('suggestion-modal')">💡 Suggestion Box</button>
   <button id="enable-notifications-btn" onclick="requestNotificationPermission()" style="width: auto; margin: 4px auto 0 auto; padding: 8px 16px; background-color: #1f2833; border: 1px solid #45f3ff33; color: var(--text-muted); border-radius: 20px; font-size: 0.8rem; font-weight: 600; cursor: pointer;">🔔 Enable Class Reminders</button>
 </div>
 
+
+    <!-- MY PROGRESS: points, badges and goals -->
+    <div id="progress-section" class="card">
+      <h2>My Progress</h2>
+      <div class="progress-summary">
+        <div><span id="progress-points" class="progress-number">0</span> points</div>
+        <div id="progress-level">Level 1</div>
+      </div>
+      <div class="progress-track"><div id="progress-level-bar" class="progress-fill"></div></div>
+      <p id="progress-next" class="upgrade-note"></p>
+      <h3 class="upgrade-heading">Badges</h3>
+      <div id="badge-list" class="badge-list"></div>
+      <h3 class="upgrade-heading">Goals</h3>
+      <div id="goal-list"></div>
+      <button type="button" class="action-btn" onclick="openGoalForm()">+ Set a Goal</button>
+    </div>
 
     <!-- =========================================================================
          F. INDIVIDUAL GYM SESSION BOOKING CARD
@@ -719,6 +766,50 @@
         <div id="nutrition-modal-display"></div>
       </div>
     </div>
+<!-- GOAL FORM -->
+<div id="goal-modal" class="modal-overlay">
+  <div class="modal-box">
+    <button type="button" class="upgrade-close" aria-label="Close" onclick="closeUpgradeModal('goal-modal')">&times;</button>
+    <h2>Set a Goal</h2>
+    <form id="goal-form">
+      <div class="form-group">
+        <label for="goal-title">What do you want to achieve?</label>
+        <input type="text" id="goal-title" maxlength="80" placeholder="e.g., Deadlift 225 lb" required>
+      </div>
+      <div class="form-group">
+        <label for="goal-type">Type of goal</label>
+        <select id="goal-type" class="upgrade-input"></select>
+      </div>
+      <p class="upgrade-note">Add numbers if you want a progress bar. Leave them blank if not.</p>
+      <div class="goal-numbers">
+        <div class="form-group"><label for="goal-start">Now</label><input type="number" step="any" id="goal-start" placeholder="185"></div>
+        <div class="form-group"><label for="goal-target">Target</label><input type="number" step="any" id="goal-target" placeholder="225"></div>
+        <div class="form-group"><label for="goal-unit">Unit</label><input type="text" id="goal-unit" maxlength="10" placeholder="lb"></div>
+      </div>
+      <div class="form-group">
+        <label for="goal-date">Finish by (optional)</label>
+        <input type="date" id="goal-date">
+      </div>
+      <p id="goal-error" class="upgrade-error"></p>
+      <button type="submit" class="action-btn">Save Goal</button>
+    </form>
+  </div>
+</div>
+
+<!-- SUGGESTION BOX -->
+<div id="suggestion-modal" class="modal-overlay">
+  <div class="modal-box">
+    <button type="button" class="upgrade-close" aria-label="Close" onclick="closeUpgradeModal('suggestion-modal')">&times;</button>
+    <h2>Suggestion Box</h2>
+    <p class="upgrade-note">Tell us what would make the gym or the app better. It goes to the coach inbox with your name on it.</p>
+    <form id="suggestion-form">
+      <textarea id="suggestion-text" class="upgrade-input" rows="5" maxlength="1000" aria-label="Your suggestion" required></textarea>
+      <p id="suggestion-status" class="upgrade-note" role="status"></p>
+      <button type="submit" id="suggestion-send" class="action-btn">Send Suggestion</button>
+    </form>
+  </div>
+</div>
+
 <!-- =========================================================================
      COMMUNITY MESSAGE BOARD MODAL
      ========================================================================= -->
@@ -836,6 +927,7 @@
 
 <!-- 🔑 THE CRITICAL HOOKS THAT TELL THE BROWSER TO CLOSE SECURELY -->
 <script src="app.js"></script>
+<script src="upgrades.js"></script>
 
 <script>
   if ('serviceWorker' in navigator) {

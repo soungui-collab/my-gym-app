@@ -743,6 +743,7 @@ function saveToHistoryLog(sessionName, typeLabel, scheduledStartISO = "") {
   });
 
   localStorage.setItem(key, JSON.stringify(currentHistory));
+  if (scheduledStartISO) recordUpcomingBooking(sessionName, scheduledStartISO);
   loadHistoryLog();
 
   // Sync silently to Google Sheets
@@ -866,9 +867,9 @@ function secureLogout() {
 }
 
 const originalSetupDashboardView = window.setupDashboardView;
-window.setupDashboardView = function(id, name, username) {
+window.setupDashboardView = function(id, name, username, role) {
   if (typeof originalSetupDashboardView === "function") {
-    originalSetupDashboardView(id, name, username);
+    originalSetupDashboardView(id, name, username, role);
   }
   loadNutritionTracker();
   loadHistoryLog();
@@ -982,9 +983,9 @@ async function syncHistoryFromCloud() {
 
 // Hook cloud sync into dashboard initialization
 const previousSetupDashboardView = window.setupDashboardView;
-window.setupDashboardView = function(id, name, username) {
+window.setupDashboardView = function(id, name, username, role) {
   if (typeof previousSetupDashboardView === "function") {
-    previousSetupDashboardView(id, name, username);
+    previousSetupDashboardView(id, name, username, role);
   }
   loadNutritionTracker();
   loadHistoryLog();
@@ -1016,6 +1017,7 @@ async function deleteMemberAccount() {
       // Wipe all local storage keys tied to this user
       localStorage.removeItem(getHistoryLogKey());
       localStorage.removeItem(getTrackerDateKey());
+      clearMemberProgressData();
       localStorage.removeItem("iron_pulse_id");
       localStorage.removeItem("iron_pulse_name");
       localStorage.removeItem("iron_pulse_username");
@@ -1198,6 +1200,8 @@ async function loadCommunityPosts(silent = false) {
     updateAllUnreadBadges();
 
     if (!feed) return;
+    const boardIsOpen = document.getElementById("community-modal")?.style.display === "flex";
+    if (silent && boardIsOpen) return; // Don't redraw while someone may be typing a reply
     if (result.posts.length === 0) {
       feed.innerHTML = "<p style='text-align: center; color: var(--text-muted); font-size: 0.9rem;'>No posts yet. Be the first to share an update!</p>";
       return;
@@ -1273,7 +1277,7 @@ async function loadCommunityPosts(silent = false) {
       `;
     }).join("");
 
-    markCommunityAsRead();
+    if (boardIsOpen) markCommunityAsRead();
   } catch (err) {
     console.error("Error loading community posts:", err);
     if (!silent && feed) {
@@ -1535,7 +1539,7 @@ function renderDMThread() {
 
     return `
       <div style="align-self: ${align}; max-width: 78%; background-color: ${bg}; color: ${textColor}; border: ${border}; padding: 10px 14px; border-radius: 12px; font-size: 0.92rem; line-height: 1.4;">
-        <div>${msg.message}</div>
+        <div style="white-space: pre-wrap;">${escapeCommunityHTML(msg.message)}</div>
         <div style="font-size: 0.7rem; opacity: 0.75; text-align: right; margin-top: 4px;">${timeStr}</div>
       </div>
     `;
