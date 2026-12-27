@@ -1,10 +1,12 @@
-const CACHE_NAME = 'gym-app-v17';
+const CACHE_NAME = 'gym-app-v18';
 
 // Ensure all paths match your exact GitHub repository structure
 const ASSETS_TO_CACHE = [
   '/my-gym-app/',
   '/my-gym-app/index.html',
   '/my-gym-app/app.js',
+  '/my-gym-app/upgrades.js',
+  '/my-gym-app/plans.js',
   '/my-gym-app/privacy.html',
   '/my-gym-app/logo.png',
   '/my-gym-app/manifest.json'
