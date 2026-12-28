@@ -1,0 +1,1801 @@
+// Raise together with the numbers in index.html and sw.js
+const APP_VERSION = "24";
+
+// A phone can hold on to the old page for a few minutes after an update, and an old page
+// breaks with new scripts. If they don't match, get the new page once and start again.
+(async () => {
+  if (document.documentElement.dataset.version === APP_VERSION) return;
+  try {
+    if (sessionStorage.getItem("refreshed-for") === APP_VERSION) return;
+    sessionStorage.setItem("refreshed-for", APP_VERSION);
+    await fetch(location.pathname, { cache: "reload" });
+    location.reload();
+  } catch (err) {
+    console.error("Could not get the new page:", err);
+  }
+})();
+
+const GOOGLE_API_URL = "https://script.google.com/macros/s/AKfycbzCqCk9fmNXAwLgpHYPSbixHky2vJuabT4H1-WhjWzuHLW2cXMsiOvKE_RchAHp-bEA/exec";
+
+// =========================================================================
+// GOOGLE SCRIPT CONNECTION
+// Every request goes through callScript, which adds the member's login pass.
+// =========================================================================
+const TOKEN_KEY = "iron_pulse_token";
+const LOGIN_NOTICE_KEY = "iron_pulse_login_notice";
+async function callScript(payload) {
+  const token = localStorage.getItem(TOKEN_KEY) || "";
+  const response = await fetch(GOOGLE_API_URL, {
+    method: "POST",
+    headers: { "Content-Type": "text/plain;charset=utf-8" },
+    body: JSON.stringify({ ...payload, token })
+  });
+  const result = await response.json();
+
+  if (result.code === "login_required") {
+    requireLogin();
+    throw new Error("Login required");
+  }
+  return result;
+}
+
+function clearLogin() {
+  [TOKEN_KEY, "iron_pulse_id", "iron_pulse_name", "iron_pulse_username", "iron_pulse_role"]
+    .forEach(key => localStorage.removeItem(key));
+}
+
+function requireLogin() {
+  if (!localStorage.getItem("iron_pulse_id")) return; // Already logged out
+  clearLogin();
+  sessionStorage.setItem(LOGIN_NOTICE_KEY, "1");
+  window.location.reload();
+}
+
+function showLoginNotice() {
+  if (!sessionStorage.getItem(LOGIN_NOTICE_KEY)) return;
+  sessionStorage.removeItem(LOGIN_NOTICE_KEY);
+  const notice = document.getElementById("login-notice");
+  if (notice) notice.style.display = "block";
+}
+
+document.addEventListener("DOMContentLoaded", showLoginNotice);
+
+let isLoginMode = true;
+
+document.addEventListener("DOMContentLoaded", () => {
+  checkLocalProfile();
+});
+
+function setupDashboardView(id, name, username, role = "Member") {
+  const authCard = document.getElementById("auth-card");
+  const dashView = document.getElementById("dashboard-view");
+  
+  if (authCard) authCard.style.display = "none";
+  if (dashView) dashView.style.display = "block";
+  
+  const dispName = document.getElementById("display-name") || document.getElementById("user-display-name");
+  if (dispName) dispName.innerText = name;
+
+  applyUserRole(role);
+}
+
+function checkLocalProfile() {
+  const currentId = localStorage.getItem("iron_pulse_id");
+  const currentName = localStorage.getItem("iron_pulse_name");
+  const currentUsername = localStorage.getItem("iron_pulse_username");
+  const currentRole = localStorage.getItem("iron_pulse_role") || "Member";
+
+  if (currentId && currentName && currentUsername) {
+    setupDashboardView(currentId, currentName, currentUsername, currentRole);
+    
+  }
+}
+
+function toggleAuthMode(event) {
+  if (event && typeof event.preventDefault === "function") event.preventDefault();
+  isLoginMode = !isLoginMode;
+  
+  const title = document.getElementById("auth-title");
+  const subtitle = document.getElementById("auth-subtitle");
+  const nameGroup = document.getElementById("reg-name-group");
+  const emailGroup = document.getElementById("reg-email-group");
+  const submitBtn = document.getElementById("activate-profile-btn");
+  const toggleLink = document.getElementById("toggle-auth-btn");
+  const toggleText = document.getElementById("toggle-text");
+
+  if (isLoginMode) {
+    if (title) title.innerText = "Access Member Portal";
+    if (subtitle) subtitle.innerText = "Log in to book classes and see your plan.";
+    if (nameGroup) nameGroup.style.display = "none";
+    if (emailGroup) emailGroup.style.display = "none";
+    if (submitBtn) submitBtn.innerText = "Enter Portal";
+    if (toggleText) toggleText.innerText = "Don't have an account?";
+    if (toggleLink) toggleLink.innerText = "Create an Account";
+  } else {
+    if (title) title.innerText = "Create Your Profile";
+    if (subtitle) subtitle.innerText = "Activate your profile instantly to begin scheduling daily gym classes and track your workouts.";
+    if (nameGroup) nameGroup.style.display = "block";
+    if (emailGroup) emailGroup.style.display = "block";
+    if (submitBtn) submitBtn.innerText = "Activate Account";
+    if (toggleText) toggleText.innerText = "Already have an account?";
+    if (toggleLink) toggleLink.innerText = "Log In Here";
+  }
+}
+// =========================================================================
+// BOOKING HELPERS (CLASS DATES, OPENING HOURS, UNCONFIRMED BOOKINGS)
+// =========================================================================
+// First and last start hour for a 1-hour gym session
+const WEEKDAY_SESSION_HOURS = { first: 6, last: 20 }; // Open 6 AM to 9 PM
+const WEEKEND_SESSION_HOURS = { first: 8, last: 15 }; // Open 8 AM to 4 PM
+
+const BOOKING_UNCONFIRMED_MESSAGE =
+  "We couldn't confirm this booking. Please check your connection and contact the gym before trying again, in case it did go through.";
+
+// The weekly classes. day: 0 is Sunday.
+const CLASSES = [
+  { name: "HIIT Built to Last Strength", day: 2, hour: 18, minute: 0, kind: "High intensity" },
+  { name: "HIIT Women's Wednesday", day: 3, hour: 18, minute: 30, kind: "High intensity" },
+  { name: "HIIT Lean Body Shred", day: 4, hour: 18, minute: 0, kind: "High intensity" },
+  { name: "Super Strength Saturday", day: 6, hour: 11, minute: 0, kind: "Strength focus" }
+];
+
+function formatBookingDay(date) {
+  return date.toLocaleDateString('en-CA', { weekday: 'short', month: 'short', day: 'numeric' });
+}
+
+// Books a class or a 1-hour gym session. Returns true once Google confirms it.
+async function requestBooking(className, start) {
+  const isClass = Boolean(className);
+  const memberId = localStorage.getItem("iron_pulse_id") || "ID-TEMP";
+  const name = isClass ? className : `Gym Session (${memberId})`;
+
+  if (start <= new Date()) {
+    alert("That time has already passed. Please choose a later time.");
+    return false;
+  }
+  let eventId = "";
+  try {
+    const result = await callScript({
+      action: isClass ? "bookClass" : "bookSession",
+      name: localStorage.getItem("iron_pulse_name") || "Gym Member",
+      email: localStorage.getItem("iron_pulse_username") || "member@example.com",
+      memberId,
+      className: name,
+      startTime: start.toISOString(),
+      endTime: new Date(start.getTime() + 60 * 60 * 1000).toISOString()
+    });
+    if (result.status !== "success") {
+      alert("Booking failed: " + result.message);
+      return false;
+    }
+    eventId = result.eventId || "";
+  } catch (err) {
+    console.error("Booking not confirmed:", err);
+    alert(BOOKING_UNCONFIRMED_MESSAGE);
+    return false;
+  }
+  saveToHistoryLog(name, isClass ? "Group" : "Individual", start.toISOString(), eventId);
+  return true;
+}
+
+function openNutritionModal() {
+  const modal = document.getElementById("nutrition-modal");
+  if (modal) modal.style.display = "flex"; 
+  
+  const currentUsername = localStorage.getItem("iron_pulse_username");
+  fetchNutritionPlanDocument(currentUsername);
+}
+
+async function handleAuthAction() {
+  const usernameElem = document.getElementById("user-username");
+  const passwordElem = document.getElementById("user-password");
+  const nameElem = document.getElementById("user-name");
+  const emailElem = document.getElementById("user-email");
+  const activateBtn = document.getElementById("activate-profile-btn");
+  
+
+  if (!usernameElem || !passwordElem) return;
+
+  const username = usernameElem.value.trim().toLowerCase();
+  const password = passwordElem.value.trim();
+
+  if (!username || !password) {
+    alert("Please enter both your username and password.");
+    return;
+  }
+
+  const defaultBtnText = isLoginMode ? "Enter Portal" : "Register Account";
+
+  if (activateBtn) {
+    activateBtn.innerText = "Processing...";
+    activateBtn.disabled = true;
+  }
+
+  // ==========================================
+  // PIPELINE A: SIGN IN / LOGIN MODE
+  // ==========================================
+  if (isLoginMode) {
+    try {
+      const result = await callScript({ action: "login", username, password });
+
+      if (result.success) {
+  const displayName = result.user.ClientName || username;
+  const memberId = "MBR-" + username;
+const userRole = result.user.Role || "Member";
+
+  localStorage.setItem("iron_pulse_role", userRole);
+  if (result.token) localStorage.setItem(TOKEN_KEY, result.token);
+  const loginNotice = document.getElementById("login-notice");
+  if (loginNotice) loginNotice.style.display = "none";
+  // 1. Secure profile keys in local storage
+  localStorage.setItem("iron_pulse_id", memberId);
+  localStorage.setItem("iron_pulse_name", displayName);
+  localStorage.setItem("iron_pulse_username", username);
+
+  // 2. Initialize the dashboard layout interface view
+  setupDashboardView(memberId, displayName, username, userRole);
+  
+  
+  
+} else {
+  alert(result.message || "Invalid credentials. Please try again.");
+  passwordElem.value = "";
+  if (activateBtn) {
+    activateBtn.innerText = defaultBtnText;
+    activateBtn.disabled = false;
+  }
+}
+    } catch (e) {
+      console.error("Critical authentication routing failure:", e);
+      alert("Authentication connection error. Check your Inspect console for details.");
+      if (activateBtn) {
+        activateBtn.innerText = defaultBtnText;
+        activateBtn.disabled = false;
+      }
+    }
+  } 
+  // ==========================================
+  // PIPELINE B: SIGN UP / REGISTRATION MODE
+  // ==========================================
+  else {
+    const name = nameElem ? nameElem.value.trim() : "";
+    const email = emailElem ? emailElem.value.trim() : "";
+
+    if (!name || !email) {
+      alert("Please provide your name and email to register.");
+      if (activateBtn) {
+        activateBtn.innerText = defaultBtnText;
+        activateBtn.disabled = false;
+      }
+      return;
+    }
+
+    try {
+      const result = await callScript({
+        action: "registerUser",
+        Username: username,
+        Password: password,
+        Name: name,
+        Email: email
+      });
+
+      if (result.success) {
+        alert("Account created securely! You can now log in.");
+        
+        if (nameElem) nameElem.value = "";
+        if (emailElem) emailElem.value = "";
+        passwordElem.value = "";
+        
+        const toggleBtn = document.getElementById("toggle-auth-btn");
+        if (toggleBtn) {
+          toggleBtn.click(); 
+        }
+      } else {
+        alert("Registration Error: " + (result.error || result.message || "Failed to finalize registration."));
+      }
+
+    } catch (e) {
+      console.error("Critical registration pipeline failure:", e);
+      alert("Registration system connection error.");
+    } finally {
+      if (activateBtn) {
+        activateBtn.innerText = isLoginMode ? "Enter Portal" : "Register Account";
+        activateBtn.disabled = false;
+      }
+    }
+  }
+}
+// =========================================================================
+// FORGOT PASSWORD PIPELINE
+// =========================================================================
+function toggleForgotModal(show) {
+  const box = document.getElementById("forgot-password-box");
+  if (!box) return;
+  box.style.display = show ? "block" : "none";
+  document.getElementById("fp-step-1").style.display = "block";
+  document.getElementById("fp-step-2").style.display = "none";
+  document.getElementById("fp-status").innerText = "";
+}
+
+async function sendResetCode() {
+  const email = document.getElementById("fp-email").value.trim().toLowerCase();
+  const statusEl = document.getElementById("fp-status");
+
+  if (!email) {
+    statusEl.innerText = "Please enter your account email.";
+    return;
+  }
+
+  statusEl.innerText = "Sending reset code...";
+
+  try {
+    const result = await callScript({
+      action: "forgotPassword",
+      email: email
+    });
+    statusEl.innerText = result.message;
+
+    if (result.status === "success") {
+      document.getElementById("fp-step-1").style.display = "none";
+      document.getElementById("fp-step-2").style.display = "block";
+    }
+  } catch (err) {
+    console.error("Forgot password request error:", err);
+    statusEl.innerText = "Connection error. Please try again.";
+  }
+}
+
+async function submitNewPassword() {
+  const email = document.getElementById("fp-email").value.trim().toLowerCase();
+  const code = document.getElementById("fp-code").value.trim();
+  const newPassword = document.getElementById("fp-new-password").value.trim();
+  const statusEl = document.getElementById("fp-status");
+
+  if (!code || !newPassword) {
+    statusEl.innerText = "Please enter both the 6-digit code and your new password.";
+    return;
+  }
+
+  statusEl.innerText = "Updating password...";
+
+  try {
+    const result = await callScript({
+      action: "resetPassword",
+      email: email,
+      code: code,
+      newPassword: newPassword
+    });
+    statusEl.innerText = result.message;
+
+    if (result.status === "success") {
+      // Clear inputs and close the reset box after 2 seconds
+      document.getElementById("fp-email").value = "";
+      document.getElementById("fp-code").value = "";
+      document.getElementById("fp-new-password").value = "";
+      setTimeout(() => {
+        toggleForgotModal(false);
+      }, 2000);
+    }
+  } catch (err) {
+    console.error("Password reset error:", err);
+    statusEl.innerText = "Error updating password. Please try again.";
+  }
+}
+
+async function loadAssessmentPlan() {
+  const username = localStorage.getItem("iron_pulse_username");
+  const displayContainer = document.getElementById("assessment-display");
+  
+  if (!displayContainer) return;
+  displayContainer.innerHTML = "<p class='loading-text'>Retrieving recent biometric milestone metrics...</p>";
+
+  try {
+    const result = await callScript({ action: "fetchDoc", username, docType: "assessment" });
+
+        if (result.status === "success") {
+      if (result.type === "sheet") {
+        renderGoogleSheet(result, displayContainer);
+      } else {
+        renderDocumentElements(displayContainer, result.elements);
+      }
+    } else {
+      displayContainer.innerHTML = `<p class='error-text'>${result.message || "Unknown error occurred."}</p>`;
+    }
+  } catch (err) {
+    console.error("Assessment stream engine failure:", err);
+    displayContainer.innerHTML = "<p class='error-text'>Failed to render biometric history logs.</p>";
+  }
+}
+
+
+
+/**
+ * REUSABLE CORE GRAPHICS ENGINE: Takes Google Doc structural pieces (text/images) 
+ * and builds them perfectly on your web screen.
+ */
+function renderDocumentElements(container, elements) {
+  container.innerHTML = ""; 
+  
+  if (!elements || elements.length === 0) {
+    container.innerHTML = "<p class='empty-text'>Document is currently empty. Contact your coach!</p>";
+    return;
+  }
+
+  elements.forEach(el => {
+    if (el.type === "text") {
+      const p = document.createElement("p");
+      p.className = "doc-paragraph";
+      p.innerText = el.content;
+      container.appendChild(p);
+    } else if (el.type === "image") {
+      const img = document.createElement("img");
+      img.className = "doc-inline-image";
+      img.src = `data:${el.mimeType};base64,${el.data}`;
+      img.style.maxWidth = "100%";
+      img.style.borderRadius = "8px";
+      img.style.margin = "12px 0";
+      img.style.display = "block";
+      container.appendChild(img);
+    }
+  });
+}
+// =========================================================================
+// 🍏 INTERACTIVE MODAL INTERFACE CONTROLLERS (STEP 3)
+// =========================================================================
+
+/**
+ * A. WORKOUT ROUTINE PIPELINES
+ */
+function openWorkoutModal() {
+  const modal = document.getElementById("workout-modal");
+  const displayContainer = document.getElementById("workout-modal-display");
+  
+  if (!modal || !displayContainer) return;
+  
+  // Show the popup window frame overlay smoothly
+  modal.style.display = "flex";
+  displayContainer.innerHTML = "<p class='loading-text' style='color: var(--accent-color);'>Streaming your custom training splits out of Google Drive...</p>";
+  
+  // Directly reuse your existing core fetch engine but pass the modal container container explicitly
+  loadDocumentStreamIntoElement("workout", displayContainer);
+}
+
+function closeWorkoutModal() {
+  const modal = document.getElementById("workout-modal");
+  if (modal) modal.style.display = "none";
+}
+
+/**
+ * B. FITNESS ASSESSMENT PIPELINES
+ */
+function openAssessmentModal() {
+  const modal = document.getElementById("assessment-modal");
+  const displayContainer = document.getElementById("assessment-modal-display");
+  
+  if (!modal || !displayContainer) return;
+  
+  // Show the popup window frame overlay smoothly
+  modal.style.display = "flex";
+  displayContainer.innerHTML = "<p class='loading-text' style='color: var(--accent-color);'>Retrieving your biometric milestone data from Google Drive...</p>";
+  
+  // Directly reuse your existing core fetch engine but pass the modal container container explicitly
+  loadDocumentStreamIntoElement("assessment", displayContainer);
+}
+
+function closeAssessmentModal() {
+  const modal = document.getElementById("assessment-modal");
+  if (modal) modal.style.display = "none";
+}
+
+/**
+ * UNIFIED DOCUMENT UTILITY ENGINE: Reuses your working API routes to fetch 
+ * on-demand parameters cleanly when a button click event fires!
+ */
+async function loadDocumentStreamIntoElement(docType, displayContainer) {
+  const username = localStorage.getItem("iron_pulse_username");
+  
+  try {
+    const result = await callScript({ action: "fetchDoc", username, docType });
+
+        if (result.status === "success") {
+      if (result.html) {
+        displayContainer.innerHTML = `<div class="google-formatted-wrapper" style="background: #ffffff; color: #1f2328; padding: 16px; border-radius: 8px; overflow-x: auto;">${result.html}</div>`;
+      } else if (result.type === "sheet") {
+        renderGoogleSheet(result, displayContainer);
+      } else {
+        renderDocumentElements(displayContainer, result.elements);
+      }
+    }
+ else {
+      displayContainer.innerHTML = `<p class='error-text' style='color: #ff4757;'>Info: ${result.message || "Unknown error occurred."}</p>`;
+    }
+  } catch (err) {
+    console.error(`Streaming infrastructure connection issue for ${docType}:`, err);
+    displayContainer.innerHTML = `<p class='error-text' style='color: #ff4757;'>Failed to establish data link to document stream server.</p>`;
+  }
+}
+/**
+ * C. NUTRITION BLUEPRINT POP-UP MODAL CONTROLLERS
+ */
+function openNutritionModal() {
+  const modal = document.getElementById("nutrition-modal");
+  const displayContainer = document.getElementById("nutrition-modal-display");
+  
+  if (!modal || !displayContainer) return;
+  
+  // Slide open the overlay frame
+  modal.style.display = "flex";
+  displayContainer.innerHTML = "<p class='loading-text' style='color: var(--accent-color);'>Streaming your unique nutrition blueprint out of Google Drive...</p>";
+  
+  // Directly fires your utility streaming engine using your clean backend routing key
+  loadDocumentStreamIntoElement("nutrition", displayContainer);
+}
+
+function closeNutritionModal() {
+  const modal = document.getElementById("nutrition-modal");
+  if (modal) modal.style.display = "none";
+}
+// =========================================================================
+// 7. SESSION HISTORY LOG SUBSYSTEM (LOCAL + GOOGLE SHEETS SYNC)
+// =========================================================================
+function getHistoryLogKey() {
+  const user = localStorage.getItem("iron_pulse_username") || "anon";
+  return `iron_pulse_history_${user.replace(/[^a-zA-Z0-9]/g, '')}`;
+}
+
+function loadHistoryLog() {
+  const displayContainer = document.getElementById("history-log-display");
+  const groupCountEl = document.getElementById("group-count");
+  const individualCountEl = document.getElementById("individual-count");
+  
+  if (!displayContainer) return;
+
+  const historyData = JSON.parse(localStorage.getItem(getHistoryLogKey())) || [];
+  displayContainer.innerHTML = "";
+
+  let groupCount = 0;
+  let individualCount = 0;
+
+  if (historyData.length === 0) {
+    displayContainer.innerHTML = `<p class="empty-text" style="color: var(--text-muted); font-size: 0.9rem; text-align: center; padding: 10px 0;">No sessions recorded for this profile yet.</p>`;
+    if (groupCountEl) groupCountEl.textContent = "0";
+    if (individualCountEl) individualCountEl.textContent = "0";
+    return;
+  }
+
+  historyData.forEach(item => {
+    if (item.type === "Group") groupCount++;
+    if (item.type === "Individual") individualCount++;
+
+    const eventDate = new Date(item.timestamp);
+    const formattedDate = eventDate.toLocaleDateString('en-CA', { month: 'short', day: 'numeric', year: 'numeric' });
+    const formattedTime = eventDate.toLocaleTimeString('en-CA', { hour: '2-digit', minute: '2-digit' });
+
+    const logItem = document.createElement("div");
+    logItem.className = "class-item";
+    logItem.style.background = "rgba(255,255,255,0.02)";
+    logItem.style.padding = "10px";
+    logItem.style.borderRadius = "6px";
+    logItem.style.marginBottom = "4px";
+    logItem.style.borderLeft = item.type === "Individual" ? "3px solid var(--accent-color)" : "3px solid #28a745";
+
+    logItem.innerHTML = `
+      <div class="class-info">
+        <h3 style="font-size: 0.9rem; margin: 0;">${item.name}</h3>
+        <p style="font-size: 0.75rem; margin: 2px 0 0 0; color: var(--text-muted);">${formattedDate} • ${formattedTime} • Verified Slot</p>
+      </div>
+      <span style="font-size: 0.7rem; font-weight: bold; padding: 2px 6px; border-radius: 4px; color: #fff; background: ${item.type === 'Individual' ? 'var(--accent-color)' : '#28a745'};">${item.type}</span>
+    `;
+    displayContainer.appendChild(logItem);
+  });
+
+  if (groupCountEl) groupCountEl.textContent = groupCount;
+  if (individualCountEl) individualCountEl.textContent = individualCount;
+}
+
+function saveToHistoryLog(sessionName, typeLabel, scheduledStartISO = "", eventId = "") {
+  const key = getHistoryLogKey();
+  const currentHistory = JSON.parse(localStorage.getItem(key)) || [];
+  const nowISO = new Date().toISOString();
+  
+  currentHistory.unshift({
+    name: sessionName,
+    type: typeLabel,
+    timestamp: nowISO
+  });
+
+  localStorage.setItem(key, JSON.stringify(currentHistory));
+  if (scheduledStartISO) recordUpcomingBooking(sessionName, scheduledStartISO, eventId);
+  loadHistoryLog();
+
+  // Sync silently to Google Sheets
+  syncDataToGoogleSheets({
+    action: "logSessionHistory",
+    memberId: localStorage.getItem("iron_pulse_id") || "ID-TEMP",
+    name: localStorage.getItem("iron_pulse_name") || "Gym Member",
+    username: localStorage.getItem("iron_pulse_username") || "anon",
+    sessionName: sessionName,
+    sessionType: typeLabel,
+    scheduledStart: scheduledStartISO ? new Date(scheduledStartISO).toLocaleString() : new Date(nowISO).toLocaleString(),
+    eventId
+  });
+}
+
+// =========================================================================
+// 8. PERSISTENT NUTRITION TRACKER (LOCAL + GOOGLE SHEETS SYNC)
+// =========================================================================
+function getTrackerDateKey() {
+  const user = localStorage.getItem("iron_pulse_username") || "anon";
+  const dateString = new Date().toLocaleDateString('en-CA'); // The member's own day, as YYYY-MM-DD
+  return `iron_pulse_cals_${user.replace(/[^a-zA-Z0-9]/g, '')}_${dateString}`;
+}
+
+function loadNutritionTracker() {
+  const listContainer = document.getElementById("meal-log-list");
+  const totalDisplay = document.getElementById("total-calories");
+  if (!listContainer || !totalDisplay) return;
+
+  const savedData = JSON.parse(localStorage.getItem(getTrackerDateKey())) || [];
+  listContainer.innerHTML = "";
+  let totalCals = 0;
+  const macros = { protein: 0, carbs: 0, fats: 0 };
+
+  savedData.forEach(item => {
+    totalCals += item.calories;
+    Object.keys(macros).forEach(name => { macros[name] += Number(item[name]) || 0; });
+    const itemRow = document.createElement("div");
+    itemRow.style.display = "flex";
+    itemRow.style.justifyContent = "space-between";
+    itemRow.style.fontSize = "0.85rem";
+    itemRow.style.padding = "6px 0";
+    itemRow.style.borderBottom = "1px solid #ffffff05";
+
+    itemRow.innerHTML = `
+      <span style="color: var(--text-muted);"><strong style="color: var(--accent-color); font-size: 0.75rem;">[${escapeCommunityHTML(item.type)}]</strong> ${escapeCommunityHTML(item.description)}</span>
+      <span style="font-weight: bold;">${item.calories} kcal</span>
+    `;
+    listContainer.appendChild(itemRow);
+  });
+
+  totalDisplay.textContent = totalCals;
+  document.getElementById("total-macros").textContent =
+    `Protein ${macros.protein} g, carbs ${macros.carbs} g, fats ${macros.fats} g`;
+}
+
+function addMealLog() {
+  const typeSelect = document.getElementById("meal-type");
+  const descInput = document.getElementById("meal-desc");
+  const calsInput = document.getElementById("meal-cals");
+
+  if (!descInput || !calsInput || !descInput.value.trim() || !calsInput.value) {
+    alert("Please provide a food description and accurate calories.");
+    return;
+  }
+
+  const mealType = typeSelect.value;
+  const description = descInput.value.trim();
+  const calories = parseInt(calsInput.value, 10);
+  const macroInputs = ["protein", "carbs", "fats"].map(name => document.getElementById(`meal-${name}`));
+  const [protein, carbs, fats] = macroInputs.map(input => Number(input.value) || 0);
+
+  descInput.value = "";
+  calsInput.value = "";
+  macroInputs.forEach(input => { input.value = ""; });
+  logMeal({ type: mealType, description, calories, protein, carbs, fats });
+}
+
+// meal: { type, description, calories, protein, carbs, fats }
+function logMeal(meal) {
+  const dateKey = getTrackerDateKey();
+  const currentLogs = JSON.parse(localStorage.getItem(dateKey)) || [];
+  currentLogs.push(meal);
+  localStorage.setItem(dateKey, JSON.stringify(currentLogs));
+  loadNutritionTracker();
+
+  // Sync silently to Google Sheets
+  syncDataToGoogleSheets({
+    action: "logNutrition",
+    memberId: localStorage.getItem("iron_pulse_id") || "ID-TEMP",
+    name: localStorage.getItem("iron_pulse_name") || "Gym Member",
+    username: localStorage.getItem("iron_pulse_username") || "anon",
+    mealType: meal.type,
+    description: meal.description,
+    calories: meal.calories,
+    protein: meal.protein,
+    carbs: meal.carbs,
+    fats: meal.fats
+  });
+}
+
+function resetNutritionTracker() {
+  if (confirm("Are you sure you want to clear your calories for today?")) {
+    localStorage.removeItem(getTrackerDateKey());
+    loadNutritionTracker();
+  }
+}
+
+// =========================================================================
+// 9. BACKGROUND GOOGLE SHEETS SYNC HELPER
+// =========================================================================
+function syncDataToGoogleSheets(payload) {
+  callScript(payload)
+  .then(data => console.log(`Synced ${payload.action} to Google Sheets:`, data))
+  .catch(err => console.warn(`Handled redirect during ${payload.action} sync:`, err));
+}
+
+function secureLogout() {
+  localStorage.removeItem(memberKey("photo"));
+  clearLogin();
+  window.location.reload();
+}
+
+const originalSetupDashboardView = window.setupDashboardView;
+window.setupDashboardView = function(id, name, username, role) {
+  if (typeof originalSetupDashboardView === "function") {
+    originalSetupDashboardView(id, name, username, role);
+  }
+  loadNutritionTracker();
+  loadHistoryLog();
+};
+
+window.addMealLog = addMealLog;
+window.resetNutritionTracker = resetNutritionTracker;
+window.secureLogout = secureLogout;
+
+window.addMealLog = addMealLog;
+window.resetNutritionTracker = resetNutritionTracker;
+window.secureLogout = secureLogout;
+
+// =========================================================================
+// 11. CLOUD HISTORY SYNC (PULLS LOGS FROM GOOGLE SHEETS ON LOGIN)
+// =========================================================================
+async function syncHistoryFromCloud() {
+  const username = localStorage.getItem("iron_pulse_username");
+  if (!username) return;
+
+  try {
+    const data = await callScript({ action: "fetchHistory", username });
+
+    if (data.status === "success") {
+      // 1. Update local storage with cloud sessions and re-render
+      if (Array.isArray(data.sessions)) {
+        localStorage.setItem(getHistoryLogKey(), JSON.stringify(data.sessions));
+        loadHistoryLog();
+      }
+
+      // 2. Update local storage with today's cloud nutrition and re-render
+      if (Array.isArray(data.nutrition)) {
+        localStorage.setItem(getTrackerDateKey(), JSON.stringify(data.nutrition));
+        loadNutritionTracker();
+      }
+    }
+  } catch (err) {
+    console.warn("Cloud history sync skipped (using local cache):", err);
+  }
+}
+
+// Hook cloud sync into dashboard initialization
+const previousSetupDashboardView = window.setupDashboardView;
+window.setupDashboardView = function(id, name, username, role) {
+  if (typeof previousSetupDashboardView === "function") {
+    previousSetupDashboardView(id, name, username, role);
+  }
+  loadNutritionTracker();
+  loadHistoryLog();
+  syncHistoryFromCloud();
+  syncProgressFromCloud();
+  syncBookings();
+};
+
+// =========================================================================
+// 12. ACCOUNT DELETION PIPELINE (REQUIRED FOR APPLE APP STORE)
+// =========================================================================
+async function deleteMemberAccount() {
+  const username = localStorage.getItem("iron_pulse_username");
+  if (!username) return;
+
+  const firstConfirm = confirm("Are you sure you want to permanently delete your account? This will remove your profile and log you out.");
+  if (!firstConfirm) return;
+
+  const deleteBtn = document.getElementById("delete-account-btn");
+  if (deleteBtn) {
+    deleteBtn.innerText = "Deleting Account...";
+    deleteBtn.disabled = true;
+  }
+
+  try {
+    const result = await callScript({ action: "deleteUser", username });
+
+    if (result.success) {
+      // Wipe all local storage keys tied to this user
+      localStorage.removeItem(getHistoryLogKey());
+      localStorage.removeItem(getTrackerDateKey());
+      clearMemberProgressData();
+      clearLogin();
+
+      alert("Your account has been permanently deleted.");
+      window.location.reload();
+    } else {
+      alert("Error deleting account: " + (result.message || "Please contact your trainer."));
+      if (deleteBtn) {
+        deleteBtn.innerText = "Delete Account & Data";
+        deleteBtn.disabled = false;
+      }
+    }
+  } catch (err) {
+    console.error("Account deletion error:", err);
+    alert("Connection error while trying to delete account.");
+    if (deleteBtn) {
+      deleteBtn.innerText = "Delete Account & Data";
+      deleteBtn.disabled = false;
+    }
+  }
+}
+
+window.deleteMemberAccount = deleteMemberAccount;
+function renderGoogleSheet(data, containerElement) {
+  let html = `<h3 style="margin-bottom: 12px;">${data.title}</h3>
+    <div style="overflow-x: auto;">
+      <table border="1" style="width: 100%; border-collapse: collapse;">`;
+
+  data.rows.forEach((row, rowIndex) => {
+    html += "<tr>";
+    row.forEach((cell, colIndex) => {
+      if (rowIndex === 0) {
+        html += `<th style="padding: 8px; text-align: left;">${cell}</th>`;
+      } else if (cell === "TRUE" || cell === "FALSE") {
+        const checkedAttr = cell === "TRUE" ? "checked" : "";
+        html += `<td style="padding: 8px; text-align: center;">
+          <input type="checkbox" ${checkedAttr} style="width: 18px; height: 18px; cursor: pointer;"
+            onchange="toggleSheetCheckbox('${data.sheetId}', '${data.sheetName}', ${rowIndex + 1}, ${colIndex + 1}, this.checked)">
+        </td>`;
+      } else {
+        html += `<td style="padding: 8px;">${cell}</td>`;
+      }
+    });
+    html += "</tr>";
+  });
+
+  html += "</table></div>";
+  containerElement.innerHTML = html;
+}
+
+function toggleSheetCheckbox(sheetId, sheetName, row, col, isChecked) {
+  callScript({ action: "toggleCheckbox", sheetId, sheetName, row, col, checked: isChecked })
+    .then(response => {
+      if (response.status !== "success") {
+        alert("Could not save checkbox: " + response.message);
+      }
+    })
+    .catch(err => console.error("Checkbox sync error:", err));
+}
+// =========================================================================
+// SAFE GLOBAL CHECKBOX SYNC LISTENER (DOES NOT TOUCH EXISTING FUNCTIONS)
+// =========================================================================
+document.addEventListener("change", async function(event) {
+  const target = event.target;
+  if (target && target.matches('input[type="checkbox"][data-sheet-id]')) {
+    const sheetId = target.getAttribute("data-sheet-id");
+    const sheetName = target.getAttribute("data-sheet-name");
+    const row = target.getAttribute("data-row");
+    const col = target.getAttribute("data-col");
+    const checked = target.checked;
+
+    try {
+      const data = await callScript({ action: "toggleCheckbox", sheetId, sheetName, row, col, checked });
+      if (data.status !== "success") throw new Error(data.message);
+    } catch (err) {
+      console.error("Checkbox sync failed:", err);
+      target.checked = !checked;
+    }
+  }
+});
+/**
+ * =========================================================================
+ * D. COMMUNITY MESSAGE BOARD PIPELINES
+ * =========================================================================
+ */
+function openCommunityModal() {
+  const modal = document.getElementById("community-modal");
+  if (!modal) return;
+  modal.style.display = "flex";
+  loadCommunityPosts();
+}
+
+function closeCommunityModal() {
+  const modal = document.getElementById("community-modal");
+  if (modal) modal.style.display = "none";
+}
+
+function escapeCommunityHTML(str) {
+  return String(str || "").replace(/[&<>'"]/g, tag => ({
+    "&": "&amp;",
+    "<": "&lt;",
+    ">": "&gt;",
+    "'": "&#39;",
+    '"': "&quot;"
+  }[tag]));
+}
+
+let cachedCommunityPosts = [];
+
+async function loadCommunityPosts(silent = false) {
+  const feed = document.getElementById("community-posts-feed");
+  if (feed && !silent) {
+    feed.innerHTML = "<p style='text-align: center; color: var(--text-muted); font-size: 0.9rem;'>Loading community posts...</p>";
+  }
+
+  try {
+    const result = await callScript({ action: "getCommunityPosts" });
+
+    if (!result.success || !result.posts) return;
+
+    cachedCommunityPosts = result.posts;
+    updateAllUnreadBadges();
+
+    if (!feed) return;
+    const boardIsOpen = document.getElementById("community-modal")?.style.display === "flex";
+    if (silent && boardIsOpen) return; // Don't redraw while someone may be typing a reply
+    if (result.posts.length === 0) {
+      feed.innerHTML = "<p style='text-align: center; color: var(--text-muted); font-size: 0.9rem;'>No posts yet. Be the first to share an update!</p>";
+      return;
+    }
+
+    // Separate top-level posts from replies
+    const mainPosts = result.posts.filter(p => !p.parentPostId);
+    const repliesMap = {};
+    result.posts.filter(p => p.parentPostId).reverse().forEach(reply => {
+      if (!repliesMap[reply.parentPostId]) repliesMap[reply.parentPostId] = [];
+      repliesMap[reply.parentPostId].push(reply);
+    });
+
+    feed.innerHTML = mainPosts.map(post => {
+      const replies = repliesMap[post.postId] || [];
+      const coachTag = post.role === "Coach"
+        ? `<span style="font-size: 0.68rem; background: #ffffff; color: #0b0c10; font-weight: 700; padding: 1px 6px; border-radius: 8px; margin-left: 4px;">COACH</span>`
+        : "";
+
+      const repliesHTML = replies.length > 0 ? `
+        <div style="margin-top: 10px; padding-left: 12px; border-left: 2px solid #ffffff44; display: flex; flex-direction: column; gap: 8px;">
+          ${replies.map(r => `
+            <div style="background-color: #1b1b1e; border-radius: 6px; padding: 8px 10px;">
+              <div style="display: flex; justify-content: space-between; align-items: center; margin-bottom: 4px;">
+                <div>
+                  <strong style="color: #ffffff; font-size: 0.85rem;">${escapeCommunityHTML(r.author)}</strong>
+                  ${r.role === "Coach" ? `<span style="font-size: 0.65rem; background: #ffffff; color: #0b0c10; font-weight: 700; padding: 1px 5px; border-radius: 6px; margin-left: 4px;">COACH</span>` : ""}
+                </div>
+                <small style="color: var(--text-muted); font-size: 0.7rem;">${escapeCommunityHTML(r.timestamp)}</small>
+              </div>
+              <p style="color: #d0d5dd; font-size: 0.85rem; margin: 0; white-space: pre-wrap;">${escapeCommunityHTML(r.message)}</p>
+            </div>
+          `).join("")}
+        </div>
+      ` : "";
+
+      return `
+        <div class="community-post-card" style="background-color: #0b0c10; border: 1px solid #ffffff22; border-radius: 8px; padding: 14px;">
+          <div style="display: flex; justify-content: space-between; align-items: center; margin-bottom: 8px;">
+            <div>
+              <strong style="color: #ffffff; font-size: 0.95rem;">${escapeCommunityHTML(post.author)}</strong>${coachTag}
+              <span style="font-size: 0.72rem; color: #ffffff; background: #ffffff15; padding: 2px 8px; border-radius: 12px; margin-left: 6px;">
+                ${escapeCommunityHTML(post.category)}
+              </span>
+            </div>
+            <small style="color: var(--text-muted); font-size: 0.75rem;">${escapeCommunityHTML(post.timestamp)}</small>
+          </div>
+
+          <p style="color: #e0e0e0; font-size: 0.92rem; line-height: 1.45; margin: 0 0 12px 0; white-space: pre-wrap;">${escapeCommunityHTML(post.message)}</p>
+
+          <div style="display: flex; justify-content: space-between; align-items: center; border-top: 1px solid #ffffff10; padding-top: 8px;">
+            <div style="display: flex; gap: 8px;">
+              <button type="button" onclick="handleLikePost('${escapeCommunityHTML(post.postId)}', this)" style="background: none; border: 1px solid #ffffff33; color: #ffffff; border-radius: 14px; padding: 4px 12px; font-size: 0.78rem; cursor: pointer;">
+                👍 Like (<span>${post.likes || 0}</span>)
+              </button>
+              <button type="button" onclick="toggleReplyForm('${escapeCommunityHTML(post.postId)}')" style="background: none; border: 1px solid #ffffff22; color: #c5c6c7; border-radius: 14px; padding: 4px 12px; font-size: 0.78rem; cursor: pointer;">
+                💬 Reply (${replies.length})
+              </button>
+            </div>
+            <button type="button" onclick="handleReportPost('${escapeCommunityHTML(post.postId)}', this)" style="background: none; border: none; color: var(--text-muted); font-size: 0.75rem; cursor: pointer;">
+              🚩 Report
+            </button>
+          </div>
+
+          ${repliesHTML}
+
+          <!-- Inline Reply Form -->
+          <form id="reply-form-${escapeCommunityHTML(post.postId)}" onsubmit="handleReplySubmit(event, '${escapeCommunityHTML(post.postId)}')" style="display: none; margin-top: 10px; gap: 6px;">
+            <input type="text" id="reply-input-${escapeCommunityHTML(post.postId)}" placeholder="Write a reply..." required style="flex: 1; padding: 8px 10px; border: 1px solid #ffffff33; background-color: #1b1b1e; color: #ffffff; border-radius: 6px; font-size: 0.85rem;">
+            <button type="submit" style="padding: 8px 12px; background-color: #ffffff; color: #0b0c10; border: none; border-radius: 6px; font-weight: 700; font-size: 0.8rem; cursor: pointer;">Send</button>
+          </form>
+        </div>
+      `;
+    }).join("");
+
+    if (boardIsOpen) markCommunityAsRead();
+  } catch (err) {
+    console.error("Error loading community posts:", err);
+    if (!silent && feed) {
+      feed.innerHTML = "<p style='text-align: center; color: #ff6b6b; font-size: 0.9rem;'>Unable to load posts right now. Please try again.</p>";
+    }
+  }
+}
+
+
+// Handle New Post Form Submission
+const communityForm = document.getElementById("community-post-form");
+if (communityForm) {
+  communityForm.addEventListener("submit", async (e) => {
+    e.preventDefault();
+
+    const submitBtn = document.getElementById("submit-post-btn");
+    const categoryInput = document.getElementById("community-category");
+    const messageInput = document.getElementById("community-message");
+    const displayNameElem = document.getElementById("display-name");
+
+    const messageText = messageInput ? messageInput.value.trim() : "";
+    if (!messageText) return;
+
+    const authorName = (displayNameElem && displayNameElem.textContent && displayNameElem.textContent !== "Loading Profile...")
+      ? displayNameElem.textContent.trim()
+      : "Gym Member";
+
+    if (submitBtn) {
+      submitBtn.disabled = true;
+      submitBtn.textContent = "Posting...";
+    }
+
+    try {
+      const payload = {
+        action: "addCommunityPost",
+        author: authorName,
+        role: getActiveRole(),
+        category: categoryInput ? categoryInput.value : "General",
+        message: messageText
+      };
+
+      const result = await callScript(payload);
+      if (result.status === "success") {
+        communityForm.reset();
+        await loadCommunityPosts();
+      } else {
+        alert("Could not publish post: " + (result.message || "Unknown error"));
+      }
+    } catch (err) {
+      console.error("Post submission error:", err);
+      alert("Network error while posting. Please try again.");
+    } finally {
+      if (submitBtn) {
+        submitBtn.disabled = false;
+        submitBtn.textContent = "Post to Board";
+      }
+    }
+  });
+}
+
+async function handleLikePost(postId, btnElem) {
+  if (!postId || !btnElem) return;
+  btnElem.disabled = true;
+
+  const countSpan = btnElem.querySelector("span");
+  if (countSpan) {
+    countSpan.textContent = Number(countSpan.textContent || 0) + 1;
+  }
+
+  try {
+    await callScript({ action: "likePost", postId: postId });
+  } catch (err) {
+    console.error("Error liking post:", err);
+  }
+}
+
+async function handleReportPost(postId, btnElem) {
+  if (!postId || !confirm("Report this post to gym admins for review?")) return;
+  if (btnElem) btnElem.disabled = true;
+
+  try {
+    const result = await callScript({ action: "reportPost", postId: postId });
+    if (result.status === "success") {
+      loadCommunityPosts(); // Refreshes feed and hides reported post automatically
+    }
+  } catch (err) {
+    console.error("Error reporting post:", err);
+  }
+}
+// =========================================================================
+// ROLE CONFIGURATION & COACH-TO-MEMBER DIRECT MESSAGING
+// =========================================================================
+let allDirectMessages = [];
+let dmMemberRoster = [];
+let dmPollingTimer = null;
+
+function getActiveRole() {
+  return localStorage.getItem("iron_pulse_role") || "Member";
+}
+
+function getActiveName() {
+  return localStorage.getItem("iron_pulse_name") || document.getElementById("display-name")?.innerText.trim() || "Member";
+}
+
+function applyUserRole(role) {
+  const isCoach = (role === "Coach");
+  const coachBanner = document.getElementById("coach-banner");
+  const dmBtnText = document.getElementById("dm-btn-text");
+  const dmModalTitle = document.getElementById("dm-modal-title");
+
+  if (coachBanner) coachBanner.style.display = isCoach ? "flex" : "none";
+  if (dmBtnText) dmBtnText.innerText = isCoach ? "Member messages" : "Message my coach";
+  if (dmModalTitle) dmModalTitle.innerText = isCoach ? "Member messages" : "Message my coach";
+
+  if (isCoach) {
+    loadMemberRoster();
+  }
+  loadDirectMessages();
+  loadCommunityPosts(true);
+}
+
+async function loadMemberRoster() {
+  try {
+    const data = await callScript({ action: "getMemberRoster" });
+    if (data.success) {
+      dmMemberRoster = data.members;
+      populateDMMemberDropdown();
+    }
+  } catch (err) {
+    console.error("Failed to load member roster:", err);
+  }
+}
+
+async function openDMModal() {
+  const modal = document.getElementById("dm-modal");
+  if (modal) modal.style.display = "block";
+
+  const isCoach = (getActiveRole() === "Coach");
+  const selectorBar = document.getElementById("coach-recipient-bar");
+  if (selectorBar) selectorBar.style.display = isCoach ? "block" : "none";
+
+  if (isCoach && dmMemberRoster.length === 0) {
+    await loadMemberRoster();
+  }
+
+  await loadDirectMessages();
+  markDirectMessagesRead();
+
+  if (dmPollingTimer) clearInterval(dmPollingTimer);
+  dmPollingTimer = setInterval(loadDirectMessages, 10000);
+}
+
+function closeDMModal() {
+  const modal = document.getElementById("dm-modal");
+  if (modal) modal.style.display = "none";
+  if (dmPollingTimer) clearInterval(dmPollingTimer);
+}
+
+async function loadDirectMessages() {
+  const user = getActiveName();
+  const role = getActiveRole();
+
+  try {
+    const data = await callScript({ action: "getDirectMessages", user, role });
+
+    if (data.success) {
+      allDirectMessages = data.messages;
+      if (role === "Coach") populateDMMemberDropdown();
+      renderDMThread();
+      updateDMUnreadBadge();
+    }
+  } catch (err) {
+    console.error("Failed to fetch direct messages:", err);
+  }
+}
+
+function populateDMMemberDropdown() {
+  const select = document.getElementById("dm-member-select");
+  if (!select) return;
+
+  const previousSelection = select.value;
+  const membersSet = new Set(dmMemberRoster);
+
+  allDirectMessages.forEach(m => {
+    if (m.sender !== "Coach") membersSet.add(m.sender);
+    if (m.recipient !== "Coach") membersSet.add(m.recipient);
+  });
+
+  select.innerHTML = '<option value="">Select a member...</option>';
+  membersSet.forEach(member => {
+    const unreadCount = allDirectMessages.filter(
+      m => m.sender === member && m.recipient === "Coach" && m.status === "Unread"
+    ).length;
+
+    const option = document.createElement("option");
+    option.value = member;
+    option.textContent = unreadCount > 0 ? `${member} (${unreadCount} unread)` : member;
+    if (member === previousSelection) option.selected = true;
+    select.appendChild(option);
+  });
+}
+
+function renderDMThread() {
+  const feed = document.getElementById("dm-chat-feed");
+  if (!feed) return;
+
+  const isCoach = (getActiveRole() === "Coach");
+  const currentUser = getActiveName();
+  const targetMember = isCoach ? document.getElementById("dm-member-select")?.value : "Coach";
+
+  if (isCoach && !targetMember) {
+    feed.innerHTML = '<p style="text-align: center; color: var(--text-muted); margin-top: 20px;">Select a member above to view or start a conversation.</p>';
+    return;
+  }
+
+  const thread = allDirectMessages.filter(m => {
+    if (isCoach) {
+      return (m.sender === "Coach" && m.recipient === targetMember) ||
+             (m.sender === targetMember && m.recipient === "Coach");
+    } else {
+      return (m.sender === currentUser && m.recipient === "Coach") ||
+             (m.sender === "Coach" && m.recipient === currentUser);
+    }
+  });
+
+  if (thread.length === 0) {
+    feed.innerHTML = '<p style="text-align: center; color: var(--text-muted); margin-top: 20px;">No messages yet. Say hello!</p>';
+    return;
+  }
+
+  feed.innerHTML = thread.map(msg => {
+    const isMine = isCoach ? (msg.sender === "Coach") : (msg.sender === currentUser);
+    const align = isMine ? "flex-end" : "flex-start";
+    const bg = isMine ? "#d40812" : "#26262a";
+    const textColor = "#ffffff";
+    const border = isMine ? "none" : "1px solid #ffffff33";
+    const timeStr = new Date(msg.timestamp).toLocaleTimeString([], { hour: "2-digit", minute: "2-digit" });
+
+    return `
+      <div style="align-self: ${align}; max-width: 78%; background-color: ${bg}; color: ${textColor}; border: ${border}; padding: 10px 14px; border-radius: 12px; font-size: 0.92rem; line-height: 1.4;">
+        <div style="white-space: pre-wrap;">${escapeCommunityHTML(msg.message)}</div>
+        <div style="font-size: 0.7rem; opacity: 0.75; text-align: right; margin-top: 4px;">${timeStr}</div>
+      </div>
+    `;
+  }).join("");
+
+  feed.scrollTop = feed.scrollHeight;
+}
+
+async function handleSendDM(e) {
+  e.preventDefault();
+  const input = document.getElementById("dm-message-input");
+  const btn = document.getElementById("dm-send-btn");
+  const text = input.value.trim();
+  if (!text) return;
+
+  const isCoach = (getActiveRole() === "Coach");
+  const sender = isCoach ? "Coach" : getActiveName();
+  const recipient = isCoach ? document.getElementById("dm-member-select")?.value : "Coach";
+
+  if (!recipient) {
+    alert("Please select a member from the dropdown first.");
+    return;
+  }
+
+  btn.disabled = true;
+  input.value = "";
+
+  allDirectMessages.push({
+    timestamp: new Date().toISOString(),
+    sender: sender,
+    recipient: recipient,
+    message: text,
+    status: "Unread"
+  });
+  renderDMThread();
+
+  try {
+    await callScript({
+      action: "sendDirectMessage",
+      sender: sender,
+      recipient: recipient,
+      message: text
+    });
+    await loadDirectMessages();
+  } catch (err) {
+    console.error("Error sending direct message:", err);
+  } finally {
+    btn.disabled = false;
+    input.focus();
+  }
+}
+
+async function markDirectMessagesRead() {
+  const user = getActiveName();
+  const role = getActiveRole();
+
+  try {
+    await callScript({
+      action: "markDirectMessagesRead",
+      user: user,
+      role: role
+    });
+    const badge = document.getElementById("dm-unread-badge");
+    if (badge) badge.style.display = "none";
+  } catch (err) {
+    console.error("Error marking DMs as read:", err);
+  }
+}
+
+function updateDMUnreadBadge() {
+  const isCoach = (getActiveRole() === "Coach");
+  const targetRecipient = isCoach ? "Coach" : getActiveName();
+  const unreadCount = allDirectMessages.filter(m => m.recipient === targetRecipient && m.status === "Unread").length;
+  const badge = document.getElementById("dm-unread-badge");
+
+  if (!badge) return;
+  if (unreadCount > 0) {
+    badge.innerText = unreadCount;
+    badge.style.display = "inline-block";
+  } else {
+    badge.style.display = "none";
+  }
+  updateAppIconBadge();
+}
+// =========================================================================
+// COMMUNITY REPLIES, UNREAD BADGES & APP ICON BADGING
+// =========================================================================
+function toggleReplyForm(postId) {
+  const form = document.getElementById(`reply-form-${postId}`);
+  const input = document.getElementById(`reply-input-${postId}`);
+  if (!form) return;
+  const isHidden = form.style.display === "none";
+  form.style.display = isHidden ? "flex" : "none";
+  if (isHidden && input) input.focus();
+}
+
+async function handleReplySubmit(e, parentPostId) {
+  e.preventDefault();
+  const input = document.getElementById(`reply-input-${parentPostId}`);
+  const message = input ? input.value.trim() : "";
+  if (!message) return;
+
+  const btn = e.target.querySelector("button[type='submit']");
+  if (btn) btn.disabled = true;
+
+  try {
+    await callScript({
+      action: "addCommunityPost",
+      author: getActiveName(),
+      role: getActiveRole(),
+      category: "Reply",
+      message: message,
+      parentPostId: parentPostId
+    });
+    if (input) input.value = "";
+    await loadCommunityPosts();
+  } catch (err) {
+    console.error("Failed to post reply:", err);
+  } finally {
+    if (btn) btn.disabled = false;
+  }
+}
+
+function markCommunityAsRead() {
+  if (cachedCommunityPosts.length > 0) {
+    // Store the newest postId so older posts are marked seen
+    localStorage.setItem("iron_pulse_last_seen_post", cachedCommunityPosts[0].postId);
+  }
+  const badge = document.getElementById("comm-unread-badge");
+  if (badge) badge.style.display = "none";
+  updateAppIconBadge();
+}
+
+function updateAllUnreadBadges() {
+  const lastSeenId = localStorage.getItem("iron_pulse_last_seen_post") || "";
+  const currentUser = getActiveName();
+  let unreadComm = 0;
+
+  for (const post of cachedCommunityPosts) {
+    if (post.postId === lastSeenId) break;
+    if (post.author !== currentUser) unreadComm++;
+  }
+
+  const commBadge = document.getElementById("comm-unread-badge");
+  if (commBadge) {
+    if (unreadComm > 0) {
+      commBadge.innerText = unreadComm;
+      commBadge.style.display = "inline-block";
+    } else {
+      commBadge.style.display = "none";
+    }
+  }
+
+  updateAppIconBadge();
+}
+
+function updateAppIconBadge() {
+  const dmCount = parseInt(document.getElementById("dm-unread-badge")?.innerText || "0", 10) || 0;
+  const commCount = parseInt(document.getElementById("comm-unread-badge")?.innerText || "0", 10) || 0;
+  const totalUnread = (document.getElementById("dm-unread-badge")?.style.display !== "none" ? dmCount : 0) +
+                      (document.getElementById("comm-unread-badge")?.style.display !== "none" ? commCount : 0);
+
+  if ("setAppBadge" in navigator) {
+    if (totalUnread > 0) {
+      navigator.setAppBadge(totalUnread).catch(() => {});
+    } else {
+      navigator.clearAppBadge().catch(() => {});
+    }
+  }
+}
+// ==========================================
+// BARCODE SCANNER INTEGRATION
+// ==========================================
+ const openScannerBtn = document.getElementById("open-scanner-btn");
+const closeScannerBtn = document.getElementById("close-scanner-btn");
+const scannerModal = document.getElementById("barcode-scanner-modal");
+const scannerStatus = document.getElementById("scanner-status");
+
+if (openScannerBtn && closeScannerBtn && scannerModal) {
+  function stopScanner() {
+    if (typeof Quagga !== "undefined") {
+      try { Quagga.stop(); } catch (e) {}
+    }
+  }
+
+  function loadQuaggaLibrary() {
+    return new Promise((resolve, reject) => {
+      if (typeof Quagga !== "undefined") {
+        resolve();
+        return;
+      }
+      const script = document.createElement("script");
+      const cdn = "https://cdn." + "jsdelivr.net/npm/";
+      const pkg = "@ericblade/quagga2@1.8.4/dist/quagga.min.js";
+      script.src = cdn + pkg;
+      script.onload = () => resolve();
+      script.onerror = () => reject(new Error("Failed to download barcode engine."));
+      document.head.appendChild(script);
+    });
+  }
+
+  async function lookupBarcodeProduct(barcode) {
+    const cleanCode = barcode.replace(/\D/g, "");
+    const candidates = new Set([cleanCode]);
+
+    if (cleanCode.length === 12) candidates.add("0" + cleanCode);
+    if (cleanCode.length === 13 && cleanCode.startsWith("0")) candidates.add(cleanCode.slice(1));
+
+    const offDomain = "world." + "openfoodfacts.org";
+    const offPath = "/api/v2/product/";
+
+    for (const code of candidates) {
+      try {
+        const res = await fetch(`https://${offDomain}${offPath}${code}.json`);
+        if (res.ok) {
+          const data = await res.json();
+          if (data.status === 1 && data.product) {
+            const p = data.product;
+            const n = p.nutriments || {};
+            const brand = p.brands ? `${p.brands.split(",")[0]} ` : "";
+            const title = p.product_name || p.product_name_en || p.generic_name || `Scanned Item (${cleanCode})`;
+            return {
+              name: `${brand}${title}`.trim(),
+              kcal: Math.round(n["energy-kcal_serving"] || n["energy-kcal_100g"] || 0),
+              protein: Math.round(n["proteins_serving"] || n["proteins_100g"] || 0),
+              carbs: Math.round(n["carbohydrates_serving"] || n["carbohydrates_100g"] || 0),
+              fats: Math.round(n["fat_serving"] || n["fat_100g"] || 0)
+            };
+          }
+        }
+      } catch (e) {}
+    }
+    return null;
+  }
+
+  const onScanSuccess = async (barcode) => {
+    scannerStatus.textContent = `Found ${barcode}. Looking up nutrition...`;
+    stopScanner();
+
+    try {
+      const product = await lookupBarcodeProduct(barcode);
+
+      if (product) {
+        document.getElementById("meal-desc").value = product.name;
+        document.getElementById("meal-cals").value = product.kcal || "";
+        document.getElementById("meal-protein").value = product.protein || "";
+        document.getElementById("meal-carbs").value = product.carbs || "";
+        document.getElementById("meal-fats").value = product.fats || "";
+        scannerModal.style.display = "none";
+      } else {
+        scannerStatus.textContent = `No database match for ${barcode}. Enter details manually.`;
+        document.getElementById("meal-desc").value = `Barcode: ${barcode}`;
+        setTimeout(() => { scannerModal.style.display = "none"; }, 2000);
+      }
+    } catch (err) {
+      scannerStatus.textContent = `Lookup error: ${err.message}`;
+      document.getElementById("meal-desc").value = `Barcode: ${barcode}`;
+      setTimeout(() => { scannerModal.style.display = "none"; }, 2500);
+    }
+  };
+
+  // 1. Live Camera Scan using Quagga2 (constrained to 210px height)
+  openScannerBtn.addEventListener("click", async () => {
+    scannerModal.style.display = "block";
+    scannerStatus.textContent = "Loading UPC scanner...";
+
+    try {
+      await loadQuaggaLibrary();
+
+      const readerDiv = document.getElementById("barcode-reader");
+      readerDiv.innerHTML = "";
+
+      Quagga.init({
+        inputStream: {
+          name: "Live",
+          type: "LiveStream",
+          target: readerDiv,
+          constraints: {
+            facingMode: "environment",
+            width: { min: 640, ideal: 1280 },
+            height: { min: 480, ideal: 720 }
+          }
+        },
+        decoder: {
+          readers: ["upc_reader", "upc_e_reader", "ean_reader", "ean_8_reader", "code_128_reader"]
+        },
+        locate: true
+      }, (err) => {
+        if (err) {
+          scannerStatus.textContent = `Camera error: ${err.message || err}`;
+          return;
+        }
+        Quagga.start();
+        readerDiv.querySelectorAll("video, canvas").forEach((el) => {
+          el.style.position = "absolute";
+          el.style.top = "0";
+          el.style.left = "0";
+          el.style.width = "100%";
+          el.style.height = "210px";
+          el.style.objectFit = "cover";
+        });
+        scannerStatus.textContent = "Hold barcode steady inside the frame.";
+      });
+
+      Quagga.offDetected();
+      Quagga.onDetected((data) => {
+        const code = data?.codeResult?.code;
+        if (code) {
+          onScanSuccess(code);
+        }
+      });
+    } catch (err) {
+      scannerStatus.textContent = `Scanner error: ${err?.message || err}`;
+    }
+  });
+
+  // 2a. Manual barcode Lookup button inside modal
+  const manualBarcodeBtn = document.getElementById("manual-barcode-btn");
+  const manualBarcodeInput = document.getElementById("manual-barcode-input");
+
+  if (manualBarcodeBtn && manualBarcodeInput) {
+    manualBarcodeBtn.addEventListener("click", async (e) => {
+      e.preventDefault();
+      const code = manualBarcodeInput.value.trim();
+      if (code) {
+        await onScanSuccess(code);
+        manualBarcodeInput.value = "";
+      }
+    });
+
+    manualBarcodeInput.addEventListener("keydown", (e) => {
+      if (e.key === "Enter") {
+        e.preventDefault();
+        manualBarcodeBtn.click();
+      }
+    });
+  }
+
+  // 2b. Native iPhone Camera Photo Decoder using Quagga2
+  const barcodePhotoInput = document.getElementById("barcode-photo-input");
+  if (barcodePhotoInput) {
+    barcodePhotoInput.addEventListener("change", async (e) => {
+      const file = e.target.files?.[0];
+      if (!file) return;
+
+      scannerStatus.textContent = "Scanning photo for UPC bars...";
+      stopScanner();
+
+      try {
+        await loadQuaggaLibrary();
+        const imgUrl = URL.createObjectURL(file);
+
+        Quagga.decodeSingle({
+          src: imgUrl,
+          numOfWorkers: 0,
+          inputStream: { size: 1280 },
+          decoder: {
+            readers: ["upc_reader", "upc_e_reader", "ean_reader", "ean_8_reader", "code_128_reader"]
+          },
+          locate: true
+        }, async (result) => {
+          URL.revokeObjectURL(imgUrl);
+          if (result && result.codeResult && result.codeResult.code) {
+            await onScanSuccess(result.codeResult.code);
+          } else {
+            scannerStatus.textContent = "Could not read barcode from photo. Try holding further back so it isn't blurry.";
+          }
+        });
+      } catch (err) {
+        scannerStatus.textContent = "Photo scan failed. Please type the barcode number below.";
+      } finally {
+        barcodePhotoInput.value = "";
+      }
+    });
+  }
+
+  // 3. Close modal button
+  closeScannerBtn.addEventListener("click", () => {
+    stopScanner();
+    scannerModal.style.display = "none";
+  });
+}
+// ==========================================
+// VERTICAL JUMP HANG-TIME ANALYZER (LIVE + UPLOAD + LOCALSTORAGE)
+// ==========================================
+(function initVerticalJumpAnalyzer() {
+  const cameraInput = document.getElementById("vj-camera-input");
+  const videoInput = document.getElementById("vj-video-input");
+  const fpsSelect = document.getElementById("vj-fps-select");
+  const playerWrapper = document.getElementById("vj-player-wrapper");
+  const video = document.getElementById("vj-video");
+  const prevBtn = document.getElementById("vj-prev-frame");
+  const nextBtn = document.getElementById("vj-next-frame");
+  const takeoffBtn = document.getElementById("vj-set-takeoff");
+  const landingBtn = document.getElementById("vj-set-landing");
+  const takeoffLabel = document.getElementById("vj-takeoff-time");
+  const landingLabel = document.getElementById("vj-landing-time");
+  const resultIn = document.getElementById("vj-result-in");
+  const resultCm = document.getElementById("vj-result-cm");
+  const hangTimeEl = document.getElementById("vj-hang-time");
+  const prBadge = document.getElementById("vj-pr-badge");
+  const saveBtn = document.getElementById("vj-save-btn");
+  const logList = document.getElementById("vj-log-list");
+
+  if (!video || !logList) return;
+
+  const STORAGE_KEY = "gymAppVerticalJumps";
+  let takeoffTime = null;
+  let landingTime = null;
+  let latestJump = null;
+
+  function getSavedJumps() {
+    try {
+      return JSON.parse(localStorage.getItem(STORAGE_KEY)) || [];
+    } catch (e) {
+      return [];
+    }
+  }
+
+  function saveJumpsToStorage(jumps) {
+    localStorage.setItem(STORAGE_KEY, JSON.stringify(jumps));
+  }
+
+  function renderJumpHistory() {
+    const jumps = getSavedJumps();
+    logList.innerHTML = "";
+
+    if (jumps.length === 0) {
+      prBadge.textContent = "PR: --";
+      return;
+    }
+
+    const maxIn = Math.max(...jumps.map((j) => j.inches));
+    prBadge.textContent = `PR: ${maxIn.toFixed(1)} in`;
+
+    jumps.forEach((jump) => {
+      const isPR = jump.inches === maxIn;
+      const row = document.createElement("div");
+      row.style.cssText = "display: flex; justify-content: space-between; align-items: center; padding: 8px 10px; background: #0b0c10; border-radius: 6px; margin-bottom: 6px; font-size: 0.85rem; border: 1px solid #ffffff22;";
+      row.innerHTML = `
+        <div>
+          <span>🚀 <strong>${jump.inches.toFixed(1)} in</strong> (${jump.cm.toFixed(1)} cm)</span>
+          ${isPR ? '<span style="margin-left: 6px; padding: 2px 6px; background: #ffffff22; color: #ffffff; border-radius: 4px; font-size: 0.7rem; font-weight: bold;">PR</span>' : ""}
+          <span style="display: block; font-size: 0.75rem; color: var(--text-muted);">${jump.date} • ${jump.hangTime.toFixed(3)}s</span>
+        </div>
+        <button type="button" data-id="${jump.id}" class="vj-delete-btn" style="background: transparent; border: none; color: #ff6b6b; font-size: 1rem; cursor: pointer; padding: 4px 8px;">&times;</button>
+      `;
+      logList.appendChild(row);
+    });
+
+    logList.querySelectorAll(".vj-delete-btn").forEach((btn) => {
+      btn.addEventListener("click", () => {
+        const id = Number(btn.getAttribute("data-id"));
+        const updated = getSavedJumps().filter((j) => j.id !== id);
+        saveJumpsToStorage(updated);
+        renderJumpHistory();
+      });
+    });
+  }
+
+  function loadVideoFile(file) {
+    if (!file) return;
+    if (video.src) {
+      URL.revokeObjectURL(video.src);
+    }
+    video.src = URL.createObjectURL(file);
+    playerWrapper.style.display = "block";
+    takeoffTime = null;
+    landingTime = null;
+    latestJump = null;
+    takeoffLabel.textContent = "--";
+    landingLabel.textContent = "--";
+    hangTimeEl.textContent = "0.000 s";
+    resultIn.textContent = "0.0";
+    resultCm.textContent = "(0.0 cm)";
+  }
+
+  if (cameraInput) {
+    cameraInput.addEventListener("change", (e) => {
+      loadVideoFile(e.target.files?.[0]);
+      cameraInput.value = "";
+    });
+  }
+
+  if (videoInput) {
+    videoInput.addEventListener("change", (e) => {
+      loadVideoFile(e.target.files?.[0]);
+      videoInput.value = "";
+    });
+  }
+
+  function calculateJump() {
+    if (takeoffTime === null || landingTime === null) return;
+    const t = Math.abs(landingTime - takeoffTime);
+    const meters = 0.5 * 9.80665 * Math.pow(t / 2, 2);
+    const cm = meters * 100;
+    const inches = meters * 39.3701;
+
+    latestJump = {
+      id: Date.now(),
+      inches: Number(inches.toFixed(1)),
+      cm: Number(cm.toFixed(1)),
+      hangTime: Number(t.toFixed(3)),
+      date: new Date().toLocaleDateString()
+    };
+
+    hangTimeEl.textContent = `${t.toFixed(3)} s`;
+    resultIn.textContent = inches.toFixed(1);
+    resultCm.textContent = `(${cm.toFixed(1)} cm)`;
+  }
+
+  function stepFrame(direction) {
+    video.pause();
+    const fps = parseFloat(fpsSelect.value) || 60;
+    const step = 1 / fps;
+    video.currentTime = Math.max(0, Math.min(video.duration || 0, video.currentTime + direction * step));
+  }
+
+  prevBtn.addEventListener("click", () => stepFrame(-1));
+  nextBtn.addEventListener("click", () => stepFrame(1));
+
+  takeoffBtn.addEventListener("click", () => {
+    video.pause();
+    takeoffTime = video.currentTime;
+    takeoffLabel.textContent = `${takeoffTime.toFixed(3)}s`;
+    calculateJump();
+  });
+
+  landingBtn.addEventListener("click", () => {
+    video.pause();
+    landingTime = video.currentTime;
+    landingLabel.textContent = `${landingTime.toFixed(3)}s`;
+    calculateJump();
+  });
+
+  saveBtn.addEventListener("click", () => {
+    if (!latestJump || latestJump.inches <= 0) return;
+    const jumps = getSavedJumps();
+    jumps.unshift(latestJump);
+    saveJumpsToStorage(jumps);
+    renderJumpHistory();
+  });
+
+  // Load saved jumps immediately on page open
+  renderJumpHistory();
+})();
