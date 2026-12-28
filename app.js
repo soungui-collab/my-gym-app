@@ -1,5 +1,5 @@
 // Raise together with the numbers in index.html and sw.js
-const APP_VERSION = "24";
+const APP_VERSION = "25";
 
 // A phone can hold on to the old page for a few minutes after an update, and an old page
 // breaks with new scripts. If they don't match, get the new page once and start again.
@@ -153,7 +153,6 @@ async function requestBooking(className, start) {
     alert("That time has already passed. Please choose a later time.");
     return false;
   }
-  let eventId = "";
   try {
     const result = await callScript({
       action: isClass ? "bookClass" : "bookSession",
@@ -168,13 +167,12 @@ async function requestBooking(className, start) {
       alert("Booking failed: " + result.message);
       return false;
     }
-    eventId = result.eventId || "";
   } catch (err) {
     console.error("Booking not confirmed:", err);
     alert(BOOKING_UNCONFIRMED_MESSAGE);
     return false;
   }
-  saveToHistoryLog(name, isClass ? "Group" : "Individual", start.toISOString(), eventId);
+  saveToHistoryLog(name, isClass ? "Group" : "Individual", start.toISOString());
   return true;
 }
 
@@ -593,7 +591,7 @@ function loadHistoryLog() {
   if (individualCountEl) individualCountEl.textContent = individualCount;
 }
 
-function saveToHistoryLog(sessionName, typeLabel, scheduledStartISO = "", eventId = "") {
+function saveToHistoryLog(sessionName, typeLabel, scheduledStartISO = "") {
   const key = getHistoryLogKey();
   const currentHistory = JSON.parse(localStorage.getItem(key)) || [];
   const nowISO = new Date().toISOString();
@@ -605,7 +603,7 @@ function saveToHistoryLog(sessionName, typeLabel, scheduledStartISO = "", eventI
   });
 
   localStorage.setItem(key, JSON.stringify(currentHistory));
-  if (scheduledStartISO) recordUpcomingBooking(sessionName, scheduledStartISO, eventId);
+  if (scheduledStartISO) recordUpcomingBooking(sessionName, scheduledStartISO);
   loadHistoryLog();
 
   // Sync silently to Google Sheets
@@ -616,8 +614,7 @@ function saveToHistoryLog(sessionName, typeLabel, scheduledStartISO = "", eventI
     username: localStorage.getItem("iron_pulse_username") || "anon",
     sessionName: sessionName,
     sessionType: typeLabel,
-    scheduledStart: scheduledStartISO ? new Date(scheduledStartISO).toLocaleString() : new Date(nowISO).toLocaleString(),
-    eventId
+    scheduledStart: scheduledStartISO ? new Date(scheduledStartISO).toLocaleString() : new Date(nowISO).toLocaleString()
   });
 }
 
@@ -724,7 +721,6 @@ function syncDataToGoogleSheets(payload) {
 }
 
 function secureLogout() {
-  localStorage.removeItem(memberKey("photo"));
   clearLogin();
   window.location.reload();
 }
@@ -784,7 +780,6 @@ window.setupDashboardView = function(id, name, username, role) {
   loadHistoryLog();
   syncHistoryFromCloud();
   syncProgressFromCloud();
-  syncBookings();
 };
 
 // =========================================================================
