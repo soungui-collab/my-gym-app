@@ -165,7 +165,7 @@ async function toggleEmailReminders() {
 const PHOTO_SIZE = 192;
 
 function showPhoto(photo) {
-  document.querySelectorAll(".member-photo").forEach(image => { image.src = photo || "../logo-192.png"; });
+  document.querySelectorAll(".member-photo").forEach(image => { image.src = photo || "logo-192.png"; });
   document.getElementById("photo-remove").style.display = photo ? "" : "none";
 }
 

@@ -1,20 +1,3 @@
-// Raise together with the numbers in index.html and sw.js
-const APP_VERSION = "24";
-
-// A phone can hold on to the old page for a few minutes after an update, and an old page
-// breaks with new scripts. If they don't match, get the new page once and start again.
-(async () => {
-  if (document.documentElement.dataset.version === APP_VERSION) return;
-  try {
-    if (sessionStorage.getItem("refreshed-for") === APP_VERSION) return;
-    sessionStorage.setItem("refreshed-for", APP_VERSION);
-    await fetch(location.pathname, { cache: "reload" });
-    location.reload();
-  } catch (err) {
-    console.error("Could not get the new page:", err);
-  }
-})();
-
 const GOOGLE_API_URL = "https://script.google.com/macros/s/AKfycbzCqCk9fmNXAwLgpHYPSbixHky2vJuabT4H1-WhjWzuHLW2cXMsiOvKE_RchAHp-bEA/exec";
 
 // =========================================================================
