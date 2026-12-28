@@ -60,7 +60,7 @@ label.action-btn, #open-scanner-btn { font-family: "Barlow", Arial, sans-serif; 
 .day-strip [aria-pressed="true"] { background: var(--accent-color); }
 .day-strip [aria-pressed="true"].has-class i, .day-strip [aria-pressed="true"].has-booking i { background: #ffffff; }
 
-.hero { position: relative; min-height: 300px; display: flex; flex-direction: column; justify-content: flex-end; gap: 8px; padding: 16px; box-sizing: border-box; border-radius: 20px; background-color: #1b1b1e; background-size: cover; background-position: 60% 30%; }
+.hero { position: relative; min-height: 340px; display: flex; flex-direction: column; justify-content: flex-end; gap: 8px; padding: 16px; box-sizing: border-box; border-radius: 20px; background-color: #1b1b1e; background-size: cover; background-position: 60% 30%; }
 .hero.class-photo { background-image: linear-gradient(180deg, rgba(0,0,0,0) 22%, rgba(0,0,0,.92) 72%), url("photos/class.jpg"); }
 .hero.gym-photo { background-image: linear-gradient(180deg, rgba(0,0,0,0) 22%, rgba(0,0,0,.92) 72%), url("photos/gym.jpg"); }
 .hero p { margin: 0; font-weight: 600; }
@@ -125,3 +125,20 @@ details.card[open] > summary::after { transform: rotate(135deg); }
 #toast:empty { display: none; }
 @media (prefers-reduced-motion: reduce) { .progress-fill { transition: none; } }
 .google-formatted-wrapper { box-sizing: border-box; }
+
+/* Profile picture and my bookings */
+.photo-btn { position: relative; flex: none; padding: 0; border: none; border-radius: 50%; background: none; cursor: pointer; }
+.today-top .photo-btn img, .profile-pass .photo-btn img { display: block; width: 52px; height: 52px; border-radius: 50%; background: #ffffff; object-fit: cover; }
+.photo-hint { position: absolute; right: -4px; bottom: -4px; width: 22px; height: 22px; display: flex; align-items: center; justify-content: center; border-radius: 50%; background: var(--accent-color); color: #ffffff; }
+.photo-hint .icon { width: 13px; height: 13px; }
+.photo-btn:disabled { cursor: default; }
+.photo-btn:disabled .photo-hint { display: none; }
+.profile-pass { display: flex; align-items: center; gap: 14px; }
+.photo-large { display: block; width: 140px; height: 140px; margin: 4px auto 12px; border-radius: 50%; background: #ffffff; object-fit: cover; }
+#photo-modal .photo-choose { display: flex; align-items: center; justify-content: center; width: auto; min-height: 50px; padding: 0 14px; margin-bottom: 10px; cursor: pointer; }
+#photo-modal .small-btn { width: 100%; }
+.visually-hidden { position: absolute; width: 1px; height: 1px; overflow: hidden; opacity: 0; }
+.hero .link-btn { align-self: center; margin: -4px 0 -8px; }
+.booking-row { display: flex; align-items: center; justify-content: space-between; gap: 12px; min-height: 56px; border-top: 1px solid var(--border-color); }
+.booking-row small { display: block; color: var(--text-muted); font-size: 0.92rem; font-weight: 400; }
+.booking-row .link-btn { flex: none; max-width: 45%; margin: 0; text-align: right; }
