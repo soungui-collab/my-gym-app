@@ -123,7 +123,7 @@
     .form-group input {
       width: 100%;
       padding: 12px;
-      border: 1px solid #45f3ff33;
+      border: 1px solid #ffffff33;
       background-color: #0b0c10;
       color: #ffffff;
       border-radius: 8px;
@@ -159,8 +159,8 @@
 
     /* Original Status Pass Layout */
     .profile-pass {
-      background: linear-gradient(135deg, #1f2833 0%, #0b0c10 100%);
-      border: 1px solid #45f3ff22;
+      background: linear-gradient(135deg, #1b1b1e 0%, #0b0c10 100%);
+      border: 1px solid #ffffff22;
       border-radius: 12px;
       padding: 20px;
       margin-bottom: 25px;
@@ -179,39 +179,6 @@
       font-size: 0.85rem;
       color: var(--accent-color);
       margin-bottom: 14px;
-    }
-
-    .status-container {
-      display: flex;
-      align-items: center;
-      justify-content: space-between;
-      border-top: 1px solid #ffffff11;
-      padding-top: 12px;
-    }
-
-    .status-label {
-      font-size: 0.8rem;
-      color: var(--text-muted);
-    }
-
-    .status-badge {
-      display: flex;
-      align-items: center;
-      font-size: 0.8rem;
-      font-weight: bold;
-      color: var(--accent-color);
-      background-color: rgba(76, 175, 80, 0.1);
-      padding: 4px 10px;
-      border-radius: 20px;
-    }
-
-    .status-dot {
-      width: 6px;
-      height: 6px;
-      background-color: var(--accent-color);
-      border-radius: 50%;
-      margin-right: 6px;
-      display: inline-block;
     }
 
     /* Class Booking Roster Elements */
@@ -342,7 +309,7 @@
   .upgrade-note { font-size: 0.85rem; color: var(--text-muted); margin: 8px 0 12px; }
   .upgrade-error { font-size: 0.85rem; color: #ff6b6b; margin: 0 0 10px; }
   .upgrade-heading { font-size: 0.95rem; margin: 18px 0 8px; }
-  .upgrade-input { width: 100%; padding: 12px; border: 1px solid #45f3ff33; background-color: #0b0c10; color: #ffffff; border-radius: 8px; box-sizing: border-box; font: inherit; font-size: 1rem; }
+  .upgrade-input { width: 100%; padding: 12px; border: 1px solid #ffffff33; background-color: #0b0c10; color: #ffffff; border-radius: 8px; box-sizing: border-box; font: inherit; font-size: 1rem; }
   .upgrade-close { position: absolute; top: 8px; right: 8px; width: 44px; height: 44px; background: none; border: none; font-size: 1.5rem; color: var(--text-muted); cursor: pointer; }
   .modal-box > h2 { margin: 0 40px 12px 0; font-size: 1.3rem; }
   .progress-summary { display: flex; justify-content: space-between; align-items: baseline; color: var(--text-muted); font-size: 0.9rem; }
@@ -370,15 +337,17 @@
   .plan-block h4 { font-size: 0.9rem; margin: 12px 0 4px; color: #ffffff; }
   .plan-block ul { margin: 0 0 8px; padding-left: 20px; font-size: 0.9rem; line-height: 1.5; color: #d0d0d0; }
   .goal-numbers { display: grid; grid-template-columns: repeat(3, 1fr); gap: 8px; }
-  .member-alert { display: flex; width: 100%; align-items: center; gap: 10px; text-align: left; background: #1f2833; border: 1px solid #45f3ff; color: #ffffff; border-radius: 10px; padding: 12px 14px; margin-bottom: 10px; font: inherit; font-size: 0.9rem; cursor: pointer; }
+  .member-alert { display: flex; width: 100%; align-items: center; gap: 10px; text-align: left; background: #1b1b1e; border: 1px solid #ffffff; color: #ffffff; border-radius: 10px; padding: 12px 14px; margin-bottom: 10px; font: inherit; font-size: 0.9rem; cursor: pointer; }
   </style>
+  <link rel="stylesheet" href="layout.css?v=22">
 </head>
 <body>
 
   <div class="app-container">
-    <header>
+    <header id="login-header">
+      <img src="logo-192.png" alt="">
       <h1>Soungui Fitness</h1>
-      <p id="auth-subtitle">Member Portal Connection</p>
+      <p id="auth-subtitle">Member app</p>
     </header>
 
     <!-- =========================================================================
@@ -444,141 +413,87 @@
          B. MEMBER LOGGED-IN DASHBOARD PANEL (Hidden on load)
          ========================================================================= -->
     <div id="dashboard-view" style="display: none;">
-      
-            <!-- Status Badge Pass Container -->
-      <div class="profile-pass">
-        <div id="display-name" class="profile-name">Loading Profile...</div>
-        <div class="profile-email">Active Member</div>
-        <div class="status-container">
-          <span class="status-label">Membership Status</span>
-          <span class="status-badge"><span class="status-dot"></span>Verified</span>
-        </div>
-      </div>
-<!-- New messages, posts, badges and upcoming bookings (filled by upgrades.js) -->
-<div id="member-alerts" aria-live="polite"></div>
 
-<!-- Coach-Only Indicator Banner -->
-<div id="coach-banner" style="display: none; background-color: #1f2833; border: 1px solid #45f3ff; border-radius: 10px; padding: 12px 16px; margin-top: 15px; justify-content: space-between; align-items: center;">
-  <span style="color: #45f3ff; font-weight: 700; font-size: 0.9rem;">⚡ COACH MODE ACTIVE</span>
+      <!-- TODAY -->
+      <section id="tab-today" class="tab-page">
+        <div class="today-top">
+          <img src="logo-192.png" alt="Soungui Fitness">
+          <h2 id="greeting">Hi</h2>
+          <button type="button" class="round-btn" aria-label="Messages" onclick="openDMModal()"><svg class="icon" viewBox="0 0 24 24" aria-hidden="true"><path d="M4 5h16v11H10l-5 4v-4H4z"/></svg><span id="dm-unread-badge" class="count" style="display: none;">0</span></button>
+          <button type="button" class="round-btn" aria-label="Everything else" onclick="showTab('more')"><svg class="icon" viewBox="0 0 24 24" aria-hidden="true"><path d="M4 7h16M4 12h16M4 17h16"/></svg><span id="menu-dot" class="count dot" style="display: none;"></span></button>
+        </div>
+        <div id="coach-banner" style="display: none; background-color: #1b1b1e; border-radius: 14px; padding: 12px 16px; justify-content: space-between; align-items: center;">
+  <span style="color: #ffffff; font-weight: 700; font-size: 0.9rem;">⚡ COACH MODE ACTIVE</span>
   <span style="color: var(--text-muted); font-size: 0.8rem;">Full member messaging enabled</span>
 </div>
-<!-- =========================================================================
-     A. CLEANED UNIFIED DASHBOARD ACTION BUTTONS
-     ========================================================================= -->
-<div class="dashboard-actions-grid" style="display: flex; gap: 16px; margin: 20px 0; flex-wrap: wrap;">
-  <button id="open-workout-btn" class="action-btn" onclick="openWorkoutModal()">📋 View Workout Routine</button>
-  <button id="open-assessment-btn" class="action-btn" onclick="openAssessmentModal()">📊 View Fitness Assessment</button>
-  <button id="open-nutrition-btn" class="action-btn" onclick="openNutritionModal()">🍏 View Nutrition Blueprint</button>
-<button id="open-community-btn" class="action-btn" onclick="openCommunityModal()">
-    💬 Community Board
-    <span id="comm-unread-badge" style="display: none; background: #45f3ff; color: #0b0c10; border-radius: 50%; padding: 2px 7px; font-size: 0.75rem; font-weight: 700; margin-left: 6px;">0</span>
-  </button>
-  <button id="open-dm-btn" class="action-btn" onclick="openDMModal()">
-    📩 <span id="dm-btn-text">Coach Direct</span>
-    <span id="dm-unread-badge" style="display: none; background: #45f3ff; color: #0b0c10; border-radius: 50%; padding: 2px 7px; font-size: 0.75rem; font-weight: 700; margin-left: 6px;">0</span>
-  </button>
-  <button id="open-plans-btn" class="action-btn" onclick="openPlansModal()">🎯 Plans by Goal</button>
-  <button id="open-suggestion-btn" class="action-btn" onclick="openUpgradeModal('suggestion-modal')">💡 Suggestion Box</button>
-  <button id="open-questionnaire-btn" class="action-btn" onclick="openQuestionnaire()" style="display: none;">📝 Questionnaire</button>
-  <button type="button" id="email-reminders-btn" onclick="toggleEmailReminders()" style="display: none; width: auto; min-height: 40px; margin: 4px auto 0 auto; padding: 8px 16px; background-color: #1f2833; border: 1px solid #45f3ff33; color: #ffffff; border-radius: 20px; font-size: 0.85rem; cursor: pointer;"></button>
-</div>
+        <!-- New messages, posts, badges and upcoming bookings (filled by upgrades.js) -->
+        <div id="member-alerts" aria-live="polite"></div>
+        <div id="today-days" class="day-strip"></div>
+        <div id="today-hero" class="hero"></div>
+        <button type="button" class="today-row" id="today-workout">
+          <span class="today-icon"><svg class="icon" viewBox="0 0 24 24" aria-hidden="true"><path d="M3 9v6M6 6v12M18 6v12M21 9v6M6 12h12"/></svg></span>
+          <span class="today-text">
+            <span class="today-line"><strong id="today-workout-title">Workout</strong><span id="today-workout-note"></span></span>
+            <span class="progress-track"><span id="today-workout-bar" class="progress-fill"></span></span>
+          </span>
+        </button>
+        <button type="button" class="today-row" id="today-food">
+          <span class="today-icon"><svg class="icon" viewBox="0 0 24 24" aria-hidden="true"><path d="M12 8c-3-3-8-1-8 5 0 4 3 8 5 8 1 0 2-.7 3-.7s2 .7 3 .7c2 0 5-4 5-8 0-6-5-8-8-5zM12 8c0-3 1-5 3-5"/></svg></span>
+          <span class="today-text">
+            <span class="today-line"><strong id="today-food-title">Food</strong><span id="today-food-note"></span></span>
+            <span class="progress-track"><span id="today-food-bar" class="progress-fill"></span></span>
+          </span>
+        </button>
+        <button type="button" class="today-row" id="today-goal">
+          <span class="today-icon"><svg class="icon" viewBox="0 0 24 24" aria-hidden="true"><path d="M7 4h10v5a5 5 0 0 1-10 0zM7 6H3c0 4 2 5 4 5M17 6h4c0 4-2 5-4 5M12 14v4M8 21h8"/></svg></span>
+          <span class="today-text">
+            <span class="today-line"><strong id="today-goal-title">Goal</strong><span id="today-goal-note"></span></span>
+            <span class="progress-track"><span id="today-goal-bar" class="progress-fill"></span></span>
+          </span>
+        </button>
+      </section>
 
+      <!-- BOOK -->
+      <section id="tab-book" class="tab-page" hidden>
+        <h2>Book</h2>
+        <div id="book-days" class="day-strip"></div>
+        <div id="book-class" class="card"></div>
+        <div class="card">
+          <h3 id="book-own-title">Train on your own</h3>
+          <div id="book-times" class="time-grid"></div>
+          <button type="button" id="book-session-btn" class="action-btn" disabled>Pick a time</button>
+        </div>
+        <p class="upgrade-note">Need to change or cancel a booking? <button type="button" class="link-btn" onclick="openDMModal()">Message your coach</button></p>
+      </section>
 
-    <!-- MY PROGRESS: points, badges and goals -->
-    <div id="progress-section" class="card">
-      <h2>My Progress</h2>
-      <div class="progress-summary">
-        <div><span id="progress-points" class="progress-number">0</span> points</div>
-        <div id="progress-level">Level 1</div>
-      </div>
-      <div class="progress-track"><div id="progress-level-bar" class="progress-fill"></div></div>
-      <p id="progress-next" class="upgrade-note"></p>
-      <h3 class="upgrade-heading">Badges</h3>
-      <div id="badge-list" class="badge-list"></div>
-      <h3 class="upgrade-heading">Goals</h3>
-      <div id="goal-list"></div>
-      <button type="button" class="action-btn" onclick="openGoalForm()">+ Set a Goal</button>
-    </div>
+      <!-- TRAIN -->
+      <section id="tab-train" class="tab-page" hidden>
+        <h2>Train</h2>
+        <button type="button" id="open-workout-btn" class="menu-row" onclick="openWorkoutModal()"><span>Routine from my coach</span></button>
+        <button type="button" id="open-assessment-btn" class="menu-row" onclick="openAssessmentModal()"><span>My fitness assessment</span></button>
+        <div class="card">
+          <label for="train-goal" class="card-label">General plan: I want to</label>
+          <select id="train-goal" class="upgrade-input"></select>
+          <div id="train-plan"></div>
+        </div>
+      </section>
 
-    <!-- =========================================================================
-         F. INDIVIDUAL GYM SESSION BOOKING CARD
-         ========================================================================= -->
-    <div id="session-booking-section" class="card">
-      <h2>Book Individual Gym Session</h2>
-      <p style="font-size: 0.85rem; color: var(--text-muted); margin-top: -6px; margin-bottom: 16px;">Reserve a 1-hour open training slot below.</p>
-      
-            <div class="form-group">
-        <label for="session-date">Select Date</label>
-        <select id="session-date" style="width: 100%; padding: 12px; border: 1px solid #45f3ff33; background-color: #0b0c10; color: #ffffff; border-radius: 8px; box-sizing: border-box; font-size: 0.95rem;">
-          <option value="" disabled selected>Choose a date...</option>
-        </select>
-      </div>
-
-
-      <div class="form-group">
-        <label for="session-time">Select Time Slot</label>
-        <select id="session-time" style="width: 100%; padding: 12px; border: 1px solid #45f3ff33; background-color: #0b0c10; color: #ffffff; border-radius: 8px; box-sizing: border-box; font-size: 0.95rem;">
-          <option value="" disabled selected>Choose a date first...</option>
-        </select>
-      </div>
-
-      <button id="book-session-btn" class="action-btn" onclick="bookIndividualSession()" style="margin-top: 8px;">Book Gym Slot</button>
-    </div>
-    <div id="booking-section" class="card">
-  <h2>Book Gym Classes</h2>
-  
-  <div class="class-item">
-    <div class="class-info">
-      <h3>HIIT Built to Last Strength</h3>
-      <p>Tuesday • 06:00 PM • High Intensity</p>
-    </div>
-    <button class="book-btn">Book</button>
-  </div>
-
-  <div class="class-item">
-    <div class="class-info">
-      <h3>HIIT Women's Wednesday</h3>
-      <p>Wednesday • 06:30 PM • High Intensity</p>
-    </div>
-    <button class="book-btn">Book</button>
-  </div>
-
-  <div class="class-item">
-    <div class="class-info">
-      <h3>HIIT Lean Body Shred</h3>
-      <p>Thursday • 06:00 PM • High Intensity</p>
-    </div>
-    <button class="book-btn">Book</button>
-  </div>
-
-  <div class="class-item">
-    <div class="class-info">
-      <h3>Super Strength Saturday</h3>
-      <p>Saturday • 11:00 AM • Strength Focus</p>
-    </div>
-    <button class="book-btn">Book</button>
-  </div>
-    </div>
-
-    <!-- =========================================================================
-         G. DAILY NUTRITION TRACKER BLOCK
-         ========================================================================= -->
-    <div id="nutrition-tracker-section" class="card">
-  <h2>Daily Nutrition Tracker</h2>
-  <p style="font-size: 0.85rem; color: var(--text-muted); margin-top: -6px; margin-bottom: 16px;">Log your daily intake to stay on top of your macro splits.</p>
-  
-  <div id="tracker-summary" style="display: flex; justify-content: space-between; align-items: center; background: #0b0c10; padding: 12px; border-radius: 8px; margin-bottom: 16px; border: 1px solid #45f3ff11;">
-    <div>
-      <span style="font-size: 0.8rem; color: var(--text-muted); display: block; text-transform: uppercase;">Logged Today</span>
-      <span id="total-calories" style="font-size: 1.4rem; font-weight: bold; color: var(--text-color);">0</span> <span style="font-size: 0.85rem; color: var(--text-muted);">kcal</span>
-      <span id="total-macros" style="display: block; font-size: 0.8rem; color: var(--text-muted);"></span>
-    </div>
-    <button class="action-btn" onclick="resetNutritionTracker()" style="width: auto; padding: 6px 12px; font-size: 0.8rem; background: #262626; border: 1px solid var(--border-color);">Reset Day</button>
-  </div>
-
+      <!-- FOOD -->
+      <section id="tab-food" class="tab-page" hidden>
+        <h2>Food</h2>
+        <div id="tracker-summary" class="card food-total">
+          <div>
+            <span id="total-calories" class="big-number">0</span> <span class="muted">calories today</span>
+            <span id="total-macros" class="muted"></span>
+          </div>
+          <button type="button" class="small-btn" onclick="resetNutritionTracker()">Reset day</button>
+        </div>
+        <div id="recent-meals"></div>
+        <div id="nutrition-tracker-section" class="card">
+          <h3>Add food</h3>
   <div class="form-group">
-    <label for="meal-type">Meal Type</label>
-    <select id="meal-type" style="width: 100%; padding: 12px; border: 1px solid #45f3ff33; background-color: #0b0c10; color: #ffffff; border-radius: 8px;">
+    <label for="meal-type">Meal</label>
+    <select id="meal-type" style="width: 100%; padding: 12px; border: 1px solid #ffffff33; background-color: #0b0c10; color: #ffffff; border-radius: 8px;">
       <option value="Breakfast">Breakfast 🍳</option>
       <option value="Lunch">Lunch 🥗</option>
       <option value="Dinner">Dinner 🥩</option>
@@ -586,13 +501,13 @@
     </select>
   </div>
 
-  <div class="form-group" style="display: flex; gap: 12px; margin-bottom: 16px;">
-    <div style="flex: 2;">
-      <label for="meal-desc">Food Description</label>
+  <div class="form-group" style="display: flex; flex-wrap: wrap; gap: 16px; margin-bottom: 16px;">
+    <div style="flex: 1 1 100%;">
+      <label for="meal-desc">What did you eat?</label>
       <!-- Wrapped input and scan button together -->
       <div style="display: flex; gap: 8px;">
-        <input type="text" id="meal-desc" placeholder="e.g., Chicken breast & rice" style="flex: 1;">
-        <button type="button" id="open-scanner-btn" class="action-btn" style="width: auto; padding: 0 14px; border: 1px solid #45f3ff; color: #45f3ff; background: #1f2833; white-space: nowrap;">
+        <input type="text" id="meal-desc" placeholder="e.g., Chicken breast & rice" style="flex: 1; min-width: 0;">
+        <button type="button" id="open-scanner-btn" class="action-btn" style="width: auto; padding: 0 14px; border: 1px solid #ffffff; color: #ffffff; background: #1b1b1e; white-space: nowrap;">
           📷 Scan
         </button>
       </div>
@@ -617,43 +532,55 @@
       <input type="number" id="meal-fats" placeholder="e.g., 12">
     </div>
   </div>
-  <button id="add-meal-btn" class="action-btn" onclick="addMealLog()">Log Food Asset</button>
+          <button id="add-meal-btn" class="action-btn" onclick="addMealLog()">Add food</button>
+          <div id="meal-log-list"></div>
+        </div>
+        <button type="button" id="open-nutrition-btn" class="menu-row" onclick="openNutritionModal()"><span>My nutrition blueprint</span></button>
+      </section>
 
-  <div id="meal-log-list" style="margin-top: 16px; max-height: 180px; overflow-y: auto;">
-    <!-- Logged meals will be appended here dynamically -->
-  </div>
-</div>
-
-  <!-- Vertical Jump Hang-Time Analyzer Card -->
-<div id="vertical-jump-section" class="card">
-  <h2>Vertical Jump Analyzer</h2>
-  <p style="font-size: 0.85rem; color: var(--text-muted); margin-top: -6px; margin-bottom: 16px;">
-    Record a jump live or upload a clip, then mark your exact takeoff and landing frames.
-  </p>
-
+      <!-- PROGRESS: points, badges, goals, jump test and history -->
+      <section id="tab-progress" class="tab-page" hidden>
+        <h2>Progress</h2>
+        <div id="progress-section" class="card">
+          <div class="progress-summary">
+            <div id="progress-level" class="big-number">Level 1</div>
+            <div><span id="progress-points" class="progress-number">0</span> points</div>
+          </div>
+          <div class="progress-track"><div id="progress-level-bar" class="progress-fill"></div></div>
+          <p id="progress-next" class="upgrade-note"></p>
+          <div id="badge-list" class="badge-list"></div>
+        </div>
+        <div class="card">
+          <h3>My goals</h3>
+          <div id="goal-list"></div>
+          <button type="button" class="action-btn" onclick="openGoalForm()">Set a goal</button>
+        </div>
+        <details id="vertical-jump-section" class="card">
+          <summary>Measure my vertical jump</summary>
+          <p class="upgrade-note">Record a jump or upload a clip, then mark the frames where you take off and land.</p>
   <!-- Summary & PR Display -->
-  <div style="display: flex; justify-content: space-between; align-items: center; background: #0b0c10; padding: 12px; border-radius: 8px; margin-bottom: 16px; border: 1px solid #45f3ff11;">
+  <div style="display: flex; justify-content: space-between; align-items: center; background: #0b0c10; padding: 12px; border-radius: 8px; margin-bottom: 16px; border: 1px solid #ffffff11;">
     <div>
       <span style="font-size: 0.75rem; color: var(--text-muted); display: block; text-transform: uppercase;">Calculated Vertical</span>
-      <span id="vj-result-in" style="font-size: 1.5rem; font-weight: bold; color: #45f3ff;">0.0</span>
+      <span id="vj-result-in" style="font-size: 1.5rem; font-weight: bold; color: #ffffff;">0.0</span>
       <span style="font-size: 0.85rem; color: var(--text-muted);">in</span>
       <span id="vj-result-cm" style="font-size: 0.85rem; color: var(--text-muted); margin-left: 6px;">(0.0 cm)</span>
     </div>
     <div style="text-align: right;">
       <span style="font-size: 0.75rem; color: var(--text-muted); display: block; text-transform: uppercase;">Hang Time / PR</span>
       <span id="vj-hang-time" style="font-size: 1rem; font-weight: bold; color: #ffffff;">0.000 s</span>
-      <span id="vj-pr-badge" style="display: block; font-size: 0.75rem; color: #45f3ff; margin-top: 2px;">PR: --</span>
+      <span id="vj-pr-badge" style="display: block; font-size: 0.75rem; color: #ffffff; margin-top: 2px;">PR: --</span>
     </div>
   </div>
 
   <!-- Record Live or Upload Video Buttons + FPS Selector -->
   <div class="form-group" style="display: flex; gap: 8px; margin-bottom: 12px;">
-    <label for="vj-camera-input" class="action-btn" style="flex: 1; text-align: center; padding: 10px 8px; background: #1f2833; border: 1px solid #45f3ff; color: #45f3ff; border-radius: 8px; cursor: pointer; font-size: 0.85rem; font-weight: 600;">
+    <label for="vj-camera-input" class="action-btn" style="flex: 1; text-align: center; padding: 10px 8px; background: #1b1b1e; border: 1px solid #ffffff; color: #ffffff; border-radius: 8px; cursor: pointer; font-size: 0.85rem; font-weight: 600;">
       🎥 Record Live
     </label>
     <input type="file" id="vj-camera-input" accept="video/*" capture="environment" style="display: none;">
 
-    <label for="vj-video-input" class="action-btn" style="flex: 1; text-align: center; padding: 10px 8px; background: #0b0c10; border: 1px solid #45f3ff44; color: #ffffff; border-radius: 8px; cursor: pointer; font-size: 0.85rem;">
+    <label for="vj-video-input" class="action-btn" style="flex: 1; text-align: center; padding: 10px 8px; background: #0b0c10; border: 1px solid #ffffff44; color: #ffffff; border-radius: 8px; cursor: pointer; font-size: 0.85rem;">
       📁 Upload Clip
     </label>
     <input type="file" id="vj-video-input" accept="video/*" style="display: none;">
@@ -661,7 +588,7 @@
 
   <div class="form-group" style="margin-bottom: 14px;">
     <label for="vj-fps-select" style="font-size: 0.8rem;">Camera Frame Rate (Step Increment)</label>
-    <select id="vj-fps-select" style="width: 100%; padding: 10px; border: 1px solid #45f3ff33; background-color: #0b0c10; color: #ffffff; border-radius: 8px; font-size: 0.85rem;">
+    <select id="vj-fps-select" style="width: 100%; padding: 10px; border: 1px solid #ffffff33; background-color: #0b0c10; color: #ffffff; border-radius: 8px; font-size: 0.85rem;">
       <option value="60" selected>60 fps (Recommended)</option>
       <option value="30">30 fps (Standard)</option>
       <option value="120">120 fps</option>
@@ -675,20 +602,20 @@
 
     <!-- Frame-by-Frame Step Buttons -->
     <div style="display: flex; gap: 8px; margin-bottom: 10px;">
-      <button type="button" id="vj-prev-frame" class="action-btn" style="flex: 1; padding: 8px; background: #1f2833; border: 1px solid #45f3ff44; font-size: 0.85rem;">
+      <button type="button" id="vj-prev-frame" class="action-btn" style="flex: 1; padding: 8px; background: #1b1b1e; border: 1px solid #ffffff44; font-size: 0.85rem;">
         ◀ -1 Frame
       </button>
-      <button type="button" id="vj-next-frame" class="action-btn" style="flex: 1; padding: 8px; background: #1f2833; border: 1px solid #45f3ff44; font-size: 0.85rem;">
+      <button type="button" id="vj-next-frame" class="action-btn" style="flex: 1; padding: 8px; background: #1b1b1e; border: 1px solid #ffffff44; font-size: 0.85rem;">
         +1 Frame ▶
       </button>
     </div>
 
     <!-- Takeoff & Landing Capture Buttons -->
     <div style="display: flex; gap: 8px; margin-bottom: 12px;">
-      <button type="button" id="vj-set-takeoff" class="action-btn" style="flex: 1; padding: 10px; background: #0b0c10; border: 1px solid #45f3ff; color: #45f3ff; font-size: 0.85rem;">
+      <button type="button" id="vj-set-takeoff" class="action-btn" style="flex: 1; padding: 10px; background: #0b0c10; border: 1px solid #ffffff; color: #ffffff; font-size: 0.85rem;">
         🛫 Takeoff (<span id="vj-takeoff-time">--</span>)
       </button>
-      <button type="button" id="vj-set-landing" class="action-btn" style="flex: 1; padding: 10px; background: #0b0c10; border: 1px solid #45f3ff; color: #45f3ff; font-size: 0.85rem;">
+      <button type="button" id="vj-set-landing" class="action-btn" style="flex: 1; padding: 10px; background: #0b0c10; border: 1px solid #ffffff; color: #ffffff; font-size: 0.85rem;">
         🛬 Landing (<span id="vj-landing-time">--</span>)
       </button>
     </div>
@@ -699,23 +626,15 @@
   <div id="vj-log-list" style="margin-top: 14px; max-height: 180px; overflow-y: auto;">
     <!-- Saved jumps from localStorage appear here -->
   </div>
-</div>
-
-
-   
-        <!-- =========================================================================
-         H. MEMBER SESSION HISTORY LOG
-         ========================================================================= -->
-    <div id="booking-history-section" class="card">
-      <h2>Your Session History Log</h2>
-      <p style="font-size: 0.85rem; color: var(--text-muted); margin-top: -6px; margin-bottom: 12px;">Review verified group classes and private gym allocations.</p>
-      
+        </details>
+        <details id="booking-history-section" class="card">
+          <summary>My session history</summary>
       <div style="display: flex; gap: 12px; margin-bottom: 12px;">
-        <div style="flex: 1; background: #0b0c10; padding: 10px; border-radius: 6px; border: 1px solid #45f3ff11; text-align: center;">
+        <div style="flex: 1; background: #0b0c10; padding: 10px; border-radius: 6px; border: 1px solid #ffffff11; text-align: center;">
           <span style="font-size: 0.75rem; color: var(--text-muted); display: block; text-transform: uppercase;">Group Classes</span>
           <span id="group-count" style="font-size: 1.2rem; font-weight: bold; color: #28a745;">0</span>
         </div>
-        <div style="flex: 1; background: #0b0c10; padding: 10px; border-radius: 6px; border: 1px solid #45f3ff11; text-align: center;">
+        <div style="flex: 1; background: #0b0c10; padding: 10px; border-radius: 6px; border: 1px solid #ffffff11; text-align: center;">
           <span style="font-size: 0.75rem; color: var(--text-muted); display: block; text-transform: uppercase;">Private Slots</span>
           <span id="individual-count" style="font-size: 1.2rem; font-weight: bold; color: var(--accent-color);">0</span>
         </div>
@@ -724,16 +643,36 @@
       <div id="history-log-display" style="display: flex; flex-direction: column; gap: 8px; max-height: 200px; overflow-y: auto;">
         <p class="empty-text" style="color: var(--text-muted); font-size: 0.9rem; text-align: center; padding: 10px 0;">No sessions recorded for this profile yet.</p>
       </div>
-    </div>
+        </details>
+      </section>
 
-
-            <button class="logout-btn" onclick="secureLogout()">Log Out Account</button>
-
-      <div style="margin-top: 24px; padding-top: 16px; border-top: 1px solid var(--border-color); text-align: center;">
+      <!-- EVERYTHING ELSE -->
+      <section id="tab-more" class="tab-page" hidden>
+        <h2>Everything else</h2>
+        <div class="profile-pass">
+          <div id="display-name" class="profile-name">Loading Profile...</div>
+          <div class="profile-email">Active member</div>
+        </div>
+        <button type="button" id="open-dm-btn" class="menu-row" onclick="openDMModal()"><span id="dm-btn-text">Message my coach</span></button>
+        <button type="button" id="open-community-btn" class="menu-row" onclick="openCommunityModal()"><span>Community board</span><span id="comm-unread-badge" class="count" style="display: none;">0</span></button>
+        <button type="button" id="open-questionnaire-btn" class="menu-row" onclick="openQuestionnaire()" style="display: none;"><span>Questionnaire</span></button>
+        <button type="button" id="open-plans-btn" class="menu-row" onclick="openPlansModal()"><span>Plans by goal</span></button>
+        <button type="button" id="open-suggestion-btn" class="menu-row" onclick="openUpgradeModal('suggestion-modal')"><span>Suggestion box</span></button>
+        <button type="button" id="email-reminders-btn" class="menu-row" onclick="toggleEmailReminders()" style="display: none;"></button>
+        <button class="logout-btn" onclick="secureLogout()">Log out</button>
+        <div style="margin-top: 24px; padding-top: 16px; border-top: 1px solid var(--border-color); text-align: center;">
         <a href="privacy.html" style="color: var(--text-muted); font-size: 0.8rem; text-decoration: underline; display: block; margin-bottom: 12px;">Privacy Policy</a>
         <button id="delete-account-btn" onclick="deleteMemberAccount()" style="background: none; border: none; color: #777777; font-size: 0.78rem; text-decoration: underline; cursor: pointer;">Delete Account &amp; Data</button>
       </div>
+      </section>
 
+      <nav id="tab-bar" aria-label="Main">
+        <button type="button" data-tab="today"><svg class="icon" viewBox="0 0 24 24" aria-hidden="true"><path d="M4 11l8-7 8 7v9h-5v-6H9v6H4z"/></svg>Today</button>
+        <button type="button" data-tab="book"><svg class="icon" viewBox="0 0 24 24" aria-hidden="true"><rect x="3" y="5" width="18" height="16" rx="2"/><path d="M3 10h18M8 3v4M16 3v4"/></svg>Book</button>
+        <button type="button" data-tab="train"><svg class="icon" viewBox="0 0 24 24" aria-hidden="true"><path d="M3 9v6M6 6v12M18 6v12M21 9v6M6 12h12"/></svg>Train</button>
+        <button type="button" data-tab="food"><svg class="icon" viewBox="0 0 24 24" aria-hidden="true"><path d="M12 8c-3-3-8-1-8 5 0 4 3 8 5 8 1 0 2-.7 3-.7s2 .7 3 .7c2 0 5-4 5-8 0-6-5-8-8-5zM12 8c0-3 1-5 3-5"/></svg>Food</button>
+        <button type="button" data-tab="progress"><svg class="icon" viewBox="0 0 24 24" aria-hidden="true"><path d="M7 4h10v5a5 5 0 0 1-10 0zM7 6H3c0 4 2 5 4 5M17 6h4c0 4-2 5-4 5M12 14v4M8 21h8"/></svg>Progress</button>
+      </nav>
 
     </div> <!-- End Dashboard View -->
 
@@ -850,7 +789,7 @@
      COMMUNITY MESSAGE BOARD MODAL
      ========================================================================= -->
 <div id="community-modal" class="modal" style="display: none; position: fixed; z-index: 1000; left: 0; top: 0; width: 100%; height: 100%; overflow: auto; background-color: rgba(11, 12, 16, 0.92);">
-  <div class="modal-content card" style="max-width: 600px; margin: 40px auto; padding: 24px; background-color: #1f2833; border: 1px solid #45f3ff33; border-radius: 12px; position: relative;">
+  <div class="modal-content card" style="max-width: 600px; margin: 40px auto; padding: 24px; background-color: #1b1b1e; border: 1px solid #ffffff33; border-radius: 12px; position: relative;">
     
     <!-- Header -->
     <div style="display: flex; justify-content: space-between; align-items: center; margin-bottom: 16px;">
@@ -859,10 +798,10 @@
     </div>
 
     <!-- New Post Form -->
-    <form id="community-post-form" style="margin-bottom: 24px; padding-bottom: 20px; border-bottom: 1px solid #45f3ff22;">
+    <form id="community-post-form" style="margin-bottom: 24px; padding-bottom: 20px; border-bottom: 1px solid #ffffff22;">
       <div class="form-group" style="margin-bottom: 12px;">
         <label for="community-category" style="display: block; margin-bottom: 6px; font-size: 0.85rem; color: var(--text-muted);">Category</label>
-        <select id="community-category" style="width: 100%; padding: 10px; border: 1px solid #45f3ff33; background-color: #0b0c10; color: #ffffff; border-radius: 8px; font-size: 0.9rem;">
+        <select id="community-category" style="width: 100%; padding: 10px; border: 1px solid #ffffff33; background-color: #0b0c10; color: #ffffff; border-radius: 8px; font-size: 0.9rem;">
           <option value="General">General Chat</option>
           <option value="PR & Milestones">PR & Milestones 🏆</option>
           <option value="Workout Tips">Workout Tips 💪</option>
@@ -873,7 +812,7 @@
 
       <div class="form-group" style="margin-bottom: 12px;">
         <label for="community-message" style="display: block; margin-bottom: 6px; font-size: 0.85rem; color: var(--text-muted);">Share with the gym</label>
-        <textarea id="community-message" rows="3" placeholder="Post a win, ask a question, or encourage the crew..." required style="width: 100%; padding: 12px; border: 1px solid #45f3ff33; background-color: #0b0c10; color: #ffffff; border-radius: 8px; box-sizing: border-box; font-size: 0.95rem; font-family: inherit; resize: vertical;"></textarea>
+        <textarea id="community-message" rows="3" placeholder="Post a win, ask a question, or encourage the crew..." required style="width: 100%; padding: 12px; border: 1px solid #ffffff33; background-color: #0b0c10; color: #ffffff; border-radius: 8px; box-sizing: border-box; font-size: 0.95rem; font-family: inherit; resize: vertical;"></textarea>
       </div>
 
       <button type="submit" id="submit-post-btn" class="action-btn" style="width: 100%; padding: 12px; font-weight: 600;">Post to Board</button>
@@ -882,7 +821,7 @@
     <!-- Feed Header & Refresh -->
     <div style="display: flex; justify-content: space-between; align-items: center; margin-bottom: 14px;">
       <span style="font-size: 0.85rem; color: var(--text-muted); font-weight: 600;">RECENT POSTS</span>
-      <button type="button" onclick="loadCommunityPosts()" style="background: none; border: 1px solid #45f3ff33; color: #45f3ff; border-radius: 14px; padding: 4px 12px; font-size: 0.75rem; cursor: pointer;">↻ Refresh</button>
+      <button type="button" onclick="loadCommunityPosts()" style="background: none; border: 1px solid #ffffff33; color: #ffffff; border-radius: 14px; padding: 4px 12px; font-size: 0.75rem; cursor: pointer;">↻ Refresh</button>
     </div>
 
     <!-- Posts Feed Container -->
@@ -896,10 +835,10 @@
      COACH-TO-MEMBER DIRECT MESSAGING MODAL
      ========================================================================= -->
 <div id="dm-modal" class="modal" style="display: none; position: fixed; z-index: 1000; left: 0; top: 0; width: 100%; height: 100%; overflow: auto; background-color: rgba(11, 12, 16, 0.92);">
-  <div class="modal-content card" style="max-width: 550px; margin: 40px auto; padding: 24px; background-color: #1f2833; border: 1px solid #45f3ff33; border-radius: 12px; position: relative; display: flex; flex-direction: column; height: 78vh;">
+  <div class="modal-content card" style="max-width: 550px; margin: 40px auto; padding: 24px; background-color: #1b1b1e; border: 1px solid #ffffff33; border-radius: 12px; position: relative; display: flex; flex-direction: column; height: 78vh;">
     
     <!-- Header -->
-    <div style="display: flex; justify-content: space-between; align-items: center; margin-bottom: 14px; padding-bottom: 12px; border-bottom: 1px solid #45f3ff22;">
+    <div style="display: flex; justify-content: space-between; align-items: center; margin-bottom: 14px; padding-bottom: 12px; border-bottom: 1px solid #ffffff22;">
       <h2 id="dm-modal-title" style="margin: 0; color: #ffffff; font-size: 1.25rem;">📩 Direct Message: Coach</h2>
       <button onclick="closeDMModal()" style="background: none; border: none; color: var(--text-muted); font-size: 1.5rem; cursor: pointer;">&times;</button>
     </div>
@@ -907,19 +846,19 @@
     <!-- Coach Member Selector (Visible only when Role === "Coach") -->
     <div id="coach-recipient-bar" style="display: none; margin-bottom: 14px;">
       <label for="dm-member-select" style="display: block; margin-bottom: 6px; font-size: 0.8rem; color: var(--text-muted);">Select Member Conversation</label>
-      <select id="dm-member-select" onchange="renderDMThread()" style="width: 100%; padding: 10px; border: 1px solid #45f3ff33; background-color: #0b0c10; color: #ffffff; border-radius: 8px; font-size: 0.95rem;">
+      <select id="dm-member-select" onchange="renderDMThread()" style="width: 100%; padding: 10px; border: 1px solid #ffffff33; background-color: #0b0c10; color: #ffffff; border-radius: 8px; font-size: 0.95rem;">
         <option value="">Select a member...</option>
       </select>
     </div>
 
     <!-- Chat Feed Container -->
-    <div id="dm-chat-feed" style="flex: 1; display: flex; flex-direction: column; gap: 10px; overflow-y: auto; padding: 10px; background-color: #0b0c10; border: 1px solid #45f3ff22; border-radius: 8px; margin-bottom: 14px;">
+    <div id="dm-chat-feed" style="flex: 1; display: flex; flex-direction: column; gap: 10px; overflow-y: auto; padding: 10px; background-color: #0b0c10; border: 1px solid #ffffff22; border-radius: 8px; margin-bottom: 14px;">
       <p style="text-align: center; color: var(--text-muted); font-size: 0.9rem;">Loading messages...</p>
     </div>
 
     <!-- Send Message Form -->
     <form id="dm-form" onsubmit="handleSendDM(event)" style="display: flex; gap: 10px;">
-      <input type="text" id="dm-message-input" placeholder="Write a direct message..." required style="flex: 1; padding: 12px; border: 1px solid #45f3ff33; background-color: #0b0c10; color: #ffffff; border-radius: 8px; font-size: 0.95rem;">
+      <input type="text" id="dm-message-input" placeholder="Write a direct message..." required style="flex: 1; padding: 12px; border: 1px solid #ffffff33; background-color: #0b0c10; color: #ffffff; border-radius: 8px; font-size: 0.95rem;">
       <button type="submit" id="dm-send-btn" class="action-btn" style="width: auto; padding: 12px 20px; font-weight: 600;">Send</button>
     </form>
   </div>
@@ -927,9 +866,9 @@
 
 <!-- 3. Barcode Scanner Modal (Compact & Scrollable on Mobile) -->
 <div id="barcode-scanner-modal" class="modal" style="display: none; position: fixed; inset: 0; background: rgba(11, 12, 16, 0.92); z-index: 1000; padding: 12px; overflow-y: auto;">
-  <div class="modal-content" style="background: #1f2833; border: 1px solid #45f3ff; border-radius: 12px; max-width: 420px; margin: 16px auto; padding: 16px; color: #ffffff;">
+  <div class="modal-content" style="background: #1b1b1e; border: 1px solid #ffffff; border-radius: 12px; max-width: 420px; margin: 16px auto; padding: 16px; color: #ffffff;">
     <div style="display: flex; justify-content: space-between; align-items: center; margin-bottom: 10px;">
-      <h3 style="margin: 0; color: #45f3ff; font-size: 1.1rem;">Scan Food Barcode</h3>
+      <h3 style="margin: 0; color: #ffffff; font-size: 1.1rem;">Scan Food Barcode</h3>
       <button type="button" id="close-scanner-btn" style="background: transparent; border: none; color: #ffffff; font-size: 1.5rem; cursor: pointer; line-height: 1;">&times;</button>
     </div>
 
@@ -943,7 +882,7 @@
     <p id="scanner-status" style="margin-top: 12px; font-size: 0.9rem; color: #c5c6c7; text-align: center;">
           <!-- Native iPhone Camera Photo Fallback (Best for 1D UPC/EAN Barcodes) -->
     <div style="margin-top: 12px; text-align: center;">
-      <label for="barcode-photo-input" class="action-btn" style="display: inline-block; width: 100%; padding: 10px 14px; background: #1f2833; border: 1px solid #45f3ff; color: #45f3ff; border-radius: 8px; cursor: pointer; font-weight: 600; box-sizing: border-box;">
+      <label for="barcode-photo-input" class="action-btn" style="display: inline-block; width: 100%; padding: 10px 14px; background: #1b1b1e; border: 1px solid #ffffff; color: #ffffff; border-radius: 8px; cursor: pointer; font-weight: 600; box-sizing: border-box;">
         📸 Snap Photo of Barcode (iPhone)
       </label>
       <input type="file" id="barcode-photo-input" accept="image/*" capture="environment" style="display: none;">
@@ -953,8 +892,8 @@
     </p>
     <!-- Manual Barcode Fallback -->
     <div style="display: flex; gap: 8px; margin-top: 12px;">
-      <input type="text" id="manual-barcode-input" inputmode="numeric" placeholder="Or type barcode number..." style="flex: 1; padding: 10px; border-radius: 6px; border: 1px solid #45f3ff33; background: #0b0c10; color: #ffffff;">
-      <button type="button" id="manual-barcode-btn" class="action-btn" style="width: auto; padding: 10px 14px; background: #45f3ff; color: #0b0c10; font-weight: bold;">Lookup</button>
+      <input type="text" id="manual-barcode-input" inputmode="numeric" placeholder="Or type barcode number..." style="flex: 1; padding: 10px; border-radius: 6px; border: 1px solid #ffffff33; background: #0b0c10; color: #ffffff;">
+      <button type="button" id="manual-barcode-btn" class="action-btn" style="width: auto; padding: 10px 14px; background: #ffffff; color: #0b0c10; font-weight: bold;">Lookup</button>
     </div>
   </div>
 </div>
@@ -962,9 +901,12 @@
 
 
 <!-- 🔑 THE CRITICAL HOOKS THAT TELL THE BROWSER TO CLOSE SECURELY -->
-<script src="app.js"></script>
-<script src="plans.js"></script>
-<script src="upgrades.js"></script>
+<div id="toast" role="status"></div>
+
+<script src="app.js?v=22"></script>
+<script src="plans.js?v=22"></script>
+<script src="upgrades.js?v=22"></script>
+<script src="layout.js?v=22"></script>
 
 <script>
   if ('serviceWorker' in navigator) {
