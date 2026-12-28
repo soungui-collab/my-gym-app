@@ -40,7 +40,7 @@ function isLoggedIn() {
 }
 
 function clearMemberProgressData() {
-  ["goals", "badges", "upcoming", "fooddays", "workout"].forEach(kind => localStorage.removeItem(memberKey(kind)));
+  ["goals", "badges", "upcoming", "fooddays", "workout", "photo"].forEach(kind => localStorage.removeItem(memberKey(kind)));
 }
 
 // Small helper so member text is always added as text, never as page code
@@ -125,6 +125,7 @@ async function syncProgressFromCloud() {
     localStorage.setItem(memberKey("fooddays"), result.foodDays);
     if (JSON.stringify([goals, badges]) !== JSON.stringify([result.goals, result.badges])) scheduleProgressSave();
 
+    if (typeof result.photo === "string") showSavedPhoto(result.photo);
     questionnaireState = result.questionnaire;
     document.getElementById("open-questionnaire-btn").style.display = questionnaireState === "none" ? "none" : "";
     showReminderChoice(result.reminders, result.hasEmail);
@@ -159,6 +160,71 @@ async function toggleEmailReminders() {
   }
   showReminderChoice(button.dataset.choice, true);
 }
+
+// ---------- Profile picture ----------
+const PHOTO_SIZE = 192;
+
+function showPhoto(photo) {
+  document.querySelectorAll(".member-photo").forEach(image => { image.src = photo || "logo-192.png"; });
+  document.getElementById("photo-remove").style.display = photo ? "" : "none";
+}
+
+function showSavedPhoto(photo) {
+  localStorage.setItem(memberKey("photo"), photo);
+  document.querySelectorAll(".photo-btn").forEach(button => { button.disabled = false; });
+  showPhoto(photo);
+}
+
+// Cuts the middle square out of a picture and makes it small
+async function makeSquarePhoto(file) {
+  const image = new Image();
+  image.src = await new Promise((resolve, reject) => {
+    const reader = new FileReader();
+    reader.onload = () => resolve(reader.result);
+    reader.onerror = () => reject(reader.error);
+    reader.readAsDataURL(file);
+  });
+  await image.decode();
+  const side = Math.min(image.naturalWidth, image.naturalHeight);
+  const canvas = document.createElement("canvas");
+  canvas.width = canvas.height = PHOTO_SIZE;
+  const pen = canvas.getContext("2d");
+  pen.fillStyle = "#ffffff";
+  pen.fillRect(0, 0, PHOTO_SIZE, PHOTO_SIZE);
+  pen.drawImage(image, (image.naturalWidth - side) / 2, (image.naturalHeight - side) / 2, side, side, 0, 0, PHOTO_SIZE, PHOTO_SIZE);
+  return canvas.toDataURL("image/jpeg", 0.8);
+}
+
+async function savePhoto(getPhoto) {
+  const status = document.getElementById("photo-status");
+  const buttons = [document.getElementById("photo-input"), document.getElementById("photo-remove")];
+  buttons.forEach(button => { button.disabled = true; });
+  status.textContent = "Saving...";
+  try {
+    const photo = await getPhoto();
+    const result = await callScript({ action: "savePhoto", photo });
+    if (result.status !== "success") throw new Error(result.message);
+    showSavedPhoto(result.photo);
+    status.textContent = photo ? "Your picture was saved." : "Your picture was removed.";
+  } catch (err) {
+    console.error("Picture not saved:", err);
+    status.textContent = "We couldn't save that. Please try again, or choose another picture.";
+  } finally {
+    buttons.forEach(button => { button.disabled = false; });
+  }
+}
+
+function openPhotoModal() {
+  document.getElementById("photo-status").textContent = "";
+  openUpgradeModal("photo-modal");
+}
+
+document.getElementById("photo-input").addEventListener("change", event => {
+  const file = event.target.files[0];
+  event.target.value = "";
+  if (file) savePhoto(() => makeSquarePhoto(file));
+});
+document.getElementById("photo-remove").addEventListener("click", () => savePhoto(async () => ""));
 
 // ---------- Points and badges ----------
 function getMemberStats() {
@@ -343,10 +409,48 @@ document.getElementById("goal-form").addEventListener("submit", event => {
 });
 
 // ---------- Alerts and upcoming bookings ----------
-function recordUpcomingBooking(name, startISO) {
+function recordUpcomingBooking(name, startISO, id) {
   const upcoming = readList(memberKey("upcoming")).filter(item => new Date(item.start) > new Date());
-  upcoming.push({ name: name.startsWith("Gym Session") ? "Gym session" : name, start: startISO });
+  upcoming.push({ name: name.startsWith("Gym Session") ? "Gym session" : name, start: startISO, id });
   saveList(memberKey("upcoming"), upcoming);
+}
+
+// Bookings come from the gym calendar, so this phone also shows ones made, moved or cancelled elsewhere
+async function syncBookings() {
+  if (!isLoggedIn()) return;
+  const key = memberKey("upcoming");
+  const before = JSON.stringify(readList(key));
+  try {
+    const result = await callScript({ action: "getBookings" });
+    if (result.status !== "success" || !isLoggedIn()) return;
+    if (JSON.stringify(readList(key)) !== before) return; // Something was just booked or cancelled here
+    const time = value => new Date(value).getTime();
+    const known = [...result.bookings.map(item => time(item.start)), ...result.removed.map(time)];
+    // Bookings from older versions of the app have no ID. Keep those until they pass.
+    const older = readList(key).filter(item => !item.id && time(item.start) > Date.now() && !known.includes(time(item.start)));
+    saveList(key, [...result.bookings, ...older]);
+    renderProgress();
+  } catch (err) {
+    console.warn("Using the bookings saved on this phone:", err);
+  }
+}
+
+async function cancelBooking(booking) {
+  try {
+    const result = await callScript({ action: "cancelBooking", eventId: booking.id });
+    if (result.status !== "success") {
+      alert(result.message);
+      return false;
+    }
+    saveList(memberKey("upcoming"), readList(memberKey("upcoming")).filter(item => item.id !== booking.id));
+    saveList(getHistoryLogKey(), result.sessions);
+    loadHistoryLog();
+    return true;
+  } catch (err) {
+    console.error("Cancellation not confirmed:", err);
+    alert("We couldn't confirm that was cancelled. Please check your connection, then open the app again to see your bookings.");
+    return false;
+  }
 }
 
 function describeStart(start) {
@@ -418,6 +522,7 @@ function refreshAlerts() {
   if (!isLoggedIn() || document.hidden) return;
   loadDirectMessages();
   loadCommunityPosts(true);
+  syncBookings();
   renderAlerts();
 }
 

@@ -136,6 +136,7 @@ async function requestBooking(className, start) {
     alert("That time has already passed. Please choose a later time.");
     return false;
   }
+  let eventId = "";
   try {
     const result = await callScript({
       action: isClass ? "bookClass" : "bookSession",
@@ -150,12 +151,13 @@ async function requestBooking(className, start) {
       alert("Booking failed: " + result.message);
       return false;
     }
+    eventId = result.eventId || "";
   } catch (err) {
     console.error("Booking not confirmed:", err);
     alert(BOOKING_UNCONFIRMED_MESSAGE);
     return false;
   }
-  saveToHistoryLog(name, isClass ? "Group" : "Individual", start.toISOString());
+  saveToHistoryLog(name, isClass ? "Group" : "Individual", start.toISOString(), eventId);
   return true;
 }
 
@@ -574,7 +576,7 @@ function loadHistoryLog() {
   if (individualCountEl) individualCountEl.textContent = individualCount;
 }
 
-function saveToHistoryLog(sessionName, typeLabel, scheduledStartISO = "") {
+function saveToHistoryLog(sessionName, typeLabel, scheduledStartISO = "", eventId = "") {
   const key = getHistoryLogKey();
   const currentHistory = JSON.parse(localStorage.getItem(key)) || [];
   const nowISO = new Date().toISOString();
@@ -586,7 +588,7 @@ function saveToHistoryLog(sessionName, typeLabel, scheduledStartISO = "") {
   });
 
   localStorage.setItem(key, JSON.stringify(currentHistory));
-  if (scheduledStartISO) recordUpcomingBooking(sessionName, scheduledStartISO);
+  if (scheduledStartISO) recordUpcomingBooking(sessionName, scheduledStartISO, eventId);
   loadHistoryLog();
 
   // Sync silently to Google Sheets
@@ -597,7 +599,8 @@ function saveToHistoryLog(sessionName, typeLabel, scheduledStartISO = "") {
     username: localStorage.getItem("iron_pulse_username") || "anon",
     sessionName: sessionName,
     sessionType: typeLabel,
-    scheduledStart: scheduledStartISO ? new Date(scheduledStartISO).toLocaleString() : new Date(nowISO).toLocaleString()
+    scheduledStart: scheduledStartISO ? new Date(scheduledStartISO).toLocaleString() : new Date(nowISO).toLocaleString(),
+    eventId
   });
 }
 
@@ -704,6 +707,7 @@ function syncDataToGoogleSheets(payload) {
 }
 
 function secureLogout() {
+  localStorage.removeItem(memberKey("photo"));
   clearLogin();
   window.location.reload();
 }
@@ -763,6 +767,7 @@ window.setupDashboardView = function(id, name, username, role) {
   loadHistoryLog();
   syncHistoryFromCloud();
   syncProgressFromCloud();
+  syncBookings();
 };
 
 // =========================================================================

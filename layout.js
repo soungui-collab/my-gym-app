@@ -74,10 +74,11 @@ function hoursOn(day) {
   return day.getDay() === 0 || day.getDay() === 6 ? WEEKEND_SESSION_HOURS : WEEKDAY_SESSION_HOURS;
 }
 
+// Bookings on one day, or all of them when day is null
 function bookingsOn(day) {
   return readList(memberKey("upcoming"))
-    .map(item => ({ name: item.name, start: new Date(item.start) }))
-    .filter(item => item.start.toDateString() === day.toDateString() && item.start > new Date())
+    .map(item => ({ id: item.id, name: item.name, start: new Date(item.start) }))
+    .filter(item => item.start > new Date() && (!day || item.start.toDateString() === day.toDateString()))
     .sort((a, b) => a.start - b.start);
 }
 
@@ -153,6 +154,41 @@ async function book(className, start) {
   renderLayout();
 }
 
+async function cancel(booking) {
+  const when = `${dayLabel(startOfDay(booking.start))}, ${formatTime(booking.start)}`;
+  if (bookingBusy || !confirm(`Cancel ${booking.name}, ${when}?`)) return;
+  bookingBusy = true;
+  renderLayout();
+  const done = await cancelBooking(booking);
+  bookingBusy = false;
+  if (done) showToast(`Cancelled: ${booking.name}`);
+  renderLayout();
+}
+
+// Bookings from older versions of the app have no ID, so only the coach can cancel those
+function cancelLink(booking) {
+  const button = booking.id
+    ? makeButton("link-btn", bookingBusy ? "One moment..." : "Cancel booking", () => cancel(booking))
+    : makeButton("link-btn", "Message your coach to cancel", openDMModal);
+  button.disabled = bookingBusy;
+  return button;
+}
+
+function renderMyBookings() {
+  const box = document.getElementById("my-bookings");
+  const bookings = bookingsOn(null);
+  box.innerHTML = "";
+  box.style.display = bookings.length ? "" : "none";
+  box.appendChild(el("h3", "", "My bookings"));
+  bookings.forEach(booking => {
+    const row = el("div", "booking-row");
+    const label = el("strong", "", booking.name);
+    label.appendChild(el("small", "", `${dayLabel(startOfDay(booking.start))}, ${formatTime(booking.start)}`));
+    row.append(label, cancelLink(booking));
+    box.appendChild(row);
+  });
+}
+
 function classButton(item) {
   const booked = isBooked(item.start);
   const button = makeButton(booked ? "action-btn booked" : "action-btn",
@@ -170,6 +206,8 @@ function renderHero() {
 
   if (item) {
     hero.append(el("p", "", `${dayLabel(selectedDay)}, ${formatTime(item.start)}`), el("h3", "", item.name), classButton(item));
+    const mine = bookingsOn(selectedDay).find(entry => entry.start.getTime() === item.start.getTime());
+    if (mine) hero.appendChild(cancelLink(mine));
     return;
   }
   const hours = hoursOn(selectedDay);
@@ -177,7 +215,7 @@ function renderHero() {
     hero.append(el("p", "", `${dayLabel(selectedDay)}, ${formatTime(booking.start)}`), el("h3", "", booking.name));
     const button = makeButton("action-btn booked", "You're booked");
     button.disabled = true;
-    hero.appendChild(button);
+    hero.append(button, cancelLink(booking));
     return;
   }
   hero.append(el("p", "", `${dayLabel(selectedDay)}, ${formatHour(hours.first)} to ${formatHour(hours.last + 1)}`),
@@ -353,6 +391,7 @@ function renderLayout() {
   renderDays("book-days", BOOK_DAYS_AHEAD);
   renderHero();
   renderBooking();
+  renderMyBookings();
   renderTrain();
   renderRecentMeals();
   renderToday();
@@ -385,6 +424,7 @@ const setupBeforeLayout = window.setupDashboardView;
 window.setupDashboardView = function(...args) {
   setupBeforeLayout.apply(this, args);
   document.getElementById("login-header").style.display = "none";
+  showPhoto(localStorage.getItem(memberKey("photo")));
   renderTab();
 };
 
