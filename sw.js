@@ -1,14 +1,15 @@
-const CACHE_NAME = 'gym-app-v26';
+const CACHE_NAME = 'gym-app-v27';
 
 // Ensure all paths match your exact GitHub repository structure
 const ASSETS_TO_CACHE = [
   '/my-gym-app/',
   '/my-gym-app/index.html',
-  '/my-gym-app/v26/layout.css',
-  '/my-gym-app/v26/app.js',
-  '/my-gym-app/v26/plans.js',
-  '/my-gym-app/v26/upgrades.js',
-  '/my-gym-app/v26/layout.js',
+  '/my-gym-app/v27/layout.css',
+  '/my-gym-app/v27/app.js',
+  '/my-gym-app/v27/plans.js',
+  '/my-gym-app/v27/training.js',
+  '/my-gym-app/v27/upgrades.js',
+  '/my-gym-app/v27/layout.js',
   '/my-gym-app/fonts/barlow-latin-400-normal.woff2',
   '/my-gym-app/fonts/barlow-latin-600-normal.woff2',
   '/my-gym-app/fonts/barlow-latin-700-normal.woff2',

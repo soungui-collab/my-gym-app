@@ -339,7 +339,7 @@
   .goal-numbers { display: grid; grid-template-columns: repeat(3, 1fr); gap: 8px; }
   .member-alert { display: flex; width: 100%; align-items: center; gap: 10px; text-align: left; background: #1b1b1e; border: 1px solid #ffffff; color: #ffffff; border-radius: 10px; padding: 12px 14px; margin-bottom: 10px; font: inherit; font-size: 0.9rem; cursor: pointer; }
   </style>
-  <link rel="stylesheet" href="v26/layout.css">
+  <link rel="stylesheet" href="v27/layout.css">
 </head>
 <body>
 
@@ -463,6 +463,13 @@
           <div id="book-times" class="time-grid"></div>
           <button type="button" id="book-session-btn" class="action-btn" disabled>Pick a time</button>
         </div>
+        <details id="training-card" class="card" style="display: none;">
+          <summary><h3>Personal training</h3></summary>
+          <p id="training-day" class="muted"></p>
+          <div id="training-coaches" class="choice-row" role="group" aria-label="Coach"></div>
+          <div id="training-times" class="time-grid"></div>
+          <button type="button" id="training-send" class="action-btn" disabled>Pick a time</button>
+        </details>
         <div id="my-bookings" class="card"></div>
         <p class="upgrade-note">Need help with a booking? <button type="button" class="link-btn" onclick="openDMModal()">Message your coach</button></p>
       </section>
@@ -658,6 +665,7 @@
           </div>
         </div>
         <button type="button" id="open-dm-btn" class="menu-row" onclick="openDMModal()"><span id="dm-btn-text">Message my coach</span></button>
+        <button type="button" id="open-training-btn" class="menu-row" style="display: none;" onclick="openTrainingQueue()"><span>Training requests</span></button>
         <button type="button" id="open-community-btn" class="menu-row" onclick="openCommunityModal()"><span>Community board</span><span id="comm-unread-badge" class="count" style="display: none;">0</span></button>
         <button type="button" id="open-questionnaire-btn" class="menu-row" onclick="openQuestionnaire()" style="display: none;"><span>Questionnaire</span></button>
         <button type="button" id="open-plans-btn" class="menu-row" onclick="openPlansModal()"><span>Plans by goal</span></button>
@@ -718,6 +726,15 @@
         <div id="nutrition-modal-display"></div>
       </div>
     </div>
+<!-- TRAINING REQUESTS (coaches) -->
+<div id="training-modal" class="modal-overlay">
+  <div class="modal-box">
+    <button type="button" class="upgrade-close" aria-label="Close" onclick="closeUpgradeModal('training-modal')">&times;</button>
+    <h2>Training requests</h2>
+    <div id="training-queue"></div>
+  </div>
+</div>
+
 <!-- PROFILE PICTURE -->
 <div id="photo-modal" class="modal-overlay">
   <div class="modal-box">
@@ -923,10 +940,11 @@
 
 <!-- Every release gets its own folder. Keep the older files for a while: a phone can hold on to
      an old page after an update, and an old page breaks with newer scripts. -->
-<script src="v26/app.js"></script>
-<script src="v26/plans.js"></script>
-<script src="v26/upgrades.js"></script>
-<script src="v26/layout.js"></script>
+<script src="v27/app.js"></script>
+<script src="v27/plans.js"></script>
+<script src="v27/training.js"></script>
+<script src="v27/upgrades.js"></script>
+<script src="v27/layout.js"></script>
 
 <script>
   if ('serviceWorker' in navigator) {
