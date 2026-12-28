@@ -40,7 +40,7 @@ function isLoggedIn() {
 }
 
 function clearMemberProgressData() {
-  ["goals", "badges", "upcoming", "fooddays"].forEach(kind => localStorage.removeItem(memberKey(kind)));
+  ["goals", "badges", "upcoming", "fooddays", "workout"].forEach(kind => localStorage.removeItem(memberKey(kind)));
 }
 
 // Small helper so member text is always added as text, never as page code
@@ -141,8 +141,8 @@ function showReminderChoice(choice, hasEmail) {
   button.dataset.choice = choice;
   button.disabled = !hasEmail;
   button.textContent = hasEmail
-    ? `🔔 Email Reminders: ${choice === "off" ? "Off" : "On"}`
-    : "🔔 No email on file for reminders. Ask your coach to add it.";
+    ? `Email reminders: ${choice === "off" ? "Off" : "On"}`
+    : "No email on file for reminders. Ask your coach to add it.";
 }
 
 async function toggleEmailReminders() {
@@ -177,11 +177,15 @@ function getMemberStats() {
   };
 }
 
+function getPoints(stats = getMemberStats()) {
+  return stats.bookings * POINTS.booking + stats.foodDays * POINTS.foodDay +
+    stats.goalUpdates * POINTS.goalUpdate + stats.goalsReached * POINTS.goalReached;
+}
+
 function renderProgress() {
   if (!isLoggedIn()) return;
   const stats = getMemberStats();
-  const points = stats.bookings * POINTS.booking + stats.foodDays * POINTS.foodDay +
-    stats.goalUpdates * POINTS.goalUpdate + stats.goalsReached * POINTS.goalReached;
+  const points = getPoints(stats);
   const intoLevel = points % POINTS_PER_LEVEL;
 
   document.getElementById("progress-points").textContent = points;
@@ -363,6 +367,7 @@ function renderAlerts() {
   const box = document.getElementById("member-alerts");
   if (!box || !isLoggedIn()) return;
   box.innerHTML = "";
+  box.classList.remove("open");
   const addAlert = (text, action) => {
     const alertButton = el("button", "member-alert", text);
     alertButton.type = "button";
@@ -386,7 +391,7 @@ function renderAlerts() {
     .filter(item => item.start > now && item.start - now <= REMINDER_WINDOW_MS)
     .sort((a, b) => a.start - b.start)
     .forEach(item => addAlert(`📅 ${item.name}, ${describeStart(item.start)}`, () =>
-      document.getElementById("booking-history-section").scrollIntoView({ behavior: "smooth" })));
+      showDay(item.start)));
 
   readList(memberKey("badges")).filter(item => !item.seen).forEach(item => {
     const badge = BADGES.find(entry => entry.id === item.id);
@@ -395,9 +400,18 @@ function renderAlerts() {
       saveBadges(readList(memberKey("badges"))
         .map(saved => saved.id === item.id ? { ...saved, seen: true } : saved));
       renderAlerts();
-      document.getElementById("progress-section").scrollIntoView({ behavior: "smooth" });
+      showTab("progress");
     });
   });
+
+  // Show the first alert, with a button for the rest
+  const hidden = box.children.length - 1;
+  if (hidden > 0) {
+    const more = el("button", "link-btn", `${hidden} more ${hidden === 1 ? "alert" : "alerts"}`);
+    more.type = "button";
+    more.addEventListener("click", () => { box.classList.add("open"); });
+    box.appendChild(more);
+  }
 }
 
 function refreshAlerts() {

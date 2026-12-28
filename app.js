@@ -88,7 +88,7 @@ function toggleAuthMode(event) {
 
   if (isLoginMode) {
     if (title) title.innerText = "Access Member Portal";
-    if (subtitle) subtitle.innerText = "Enter your credentials to access your profile, book classes, and view your routine.";
+    if (subtitle) subtitle.innerText = "Log in to book classes and see your plan.";
     if (nameGroup) nameGroup.style.display = "none";
     if (emailGroup) emailGroup.style.display = "none";
     if (submitBtn) submitBtn.innerText = "Enter Portal";
@@ -114,210 +114,50 @@ const WEEKEND_SESSION_HOURS = { first: 8, last: 15 }; // Open 8 AM to 4 PM
 const BOOKING_UNCONFIRMED_MESSAGE =
   "We couldn't confirm this booking. Please check your connection and contact the gym before trying again, in case it did go through.";
 
-// Next time a class runs. Today counts until the class has started.
-function getNextClassDate(className) {
-  const name = className.toLowerCase();
-  let day = 2, hour = 18, minute = 0; // Tuesday 6:00 PM (HIIT Built to Last Strength)
-
-  if (name.includes("wednesday")) {
-    day = 3; minute = 30; // Wednesday 6:30 PM
-  } else if (name.includes("shred")) {
-    day = 4; // Thursday 6:00 PM
-  } else if (name.includes("saturday")) {
-    day = 6; hour = 11; // Saturday 11:00 AM
-  }
-
-  const now = new Date();
-  const classDate = new Date(now);
-  classDate.setDate(now.getDate() + ((day - now.getDay() + 7) % 7));
-  classDate.setHours(hour, minute, 0, 0);
-  if (classDate <= now) classDate.setDate(classDate.getDate() + 7);
-  return classDate;
-}
+// The weekly classes. day: 0 is Sunday.
+const CLASSES = [
+  { name: "HIIT Built to Last Strength", day: 2, hour: 18, minute: 0, kind: "High intensity" },
+  { name: "HIIT Women's Wednesday", day: 3, hour: 18, minute: 30, kind: "High intensity" },
+  { name: "HIIT Lean Body Shred", day: 4, hour: 18, minute: 0, kind: "High intensity" },
+  { name: "Super Strength Saturday", day: 6, hour: 11, minute: 0, kind: "Strength focus" }
+];
 
 function formatBookingDay(date) {
   return date.toLocaleDateString('en-CA', { weekday: 'short', month: 'short', day: 'numeric' });
 }
 
-// Show members which date each Book button is for
-function showNextClassDates() {
-  document.querySelectorAll('#booking-section .class-item').forEach(item => {
-    const title = item.querySelector('h3');
-    const info = item.querySelector('.class-info');
-    if (!title || !info || !item.querySelector('.book-btn')) return;
+// Books a class or a 1-hour gym session. Returns true once Google confirms it.
+async function requestBooking(className, start) {
+  const isClass = Boolean(className);
+  const memberId = localStorage.getItem("iron_pulse_id") || "ID-TEMP";
+  const name = isClass ? className : `Gym Session (${memberId})`;
 
-    let label = item.querySelector('.next-class-date');
-    if (!label) {
-      label = document.createElement('p');
-      label.className = 'next-class-date';
-      info.appendChild(label);
-    }
-    label.textContent = `Next class: ${formatBookingDay(getNextClassDate(title.textContent.trim()))}`;
-  });
-}
-
-document.addEventListener("DOMContentLoaded", showNextClassDates);
-
-// Main event handler mapping into your doGet architecture
-document.getElementById('booking-section').addEventListener('click', function(event) {
-  if (event.target && event.target.classList.contains('book-btn')) {
-    const button = event.target;
-    const originalText = button.textContent;
-    button.textContent = "Booking...";
-    button.disabled = true;
-
-    try {
-      const classItem = button.closest('.class-item');
-      const className = classItem.querySelector('h3').textContent.trim();
-
-      const bookingDate = getNextClassDate(className);
-
-      // Create an end time exactly 1 hour later
-      const endDate = new Date(bookingDate.getTime() + (60 * 60 * 1000));
-
-      const memberName = localStorage.getItem('iron_pulse_name') || 'Gym Member';
-      const memberEmail = localStorage.getItem('iron_pulse_username') || 'member@example.com';
-      const memberId = localStorage.getItem('iron_pulse_id') || 'ID-TEMP';
-      
-      const payload = {
-        action: 'bookClass',
-        name: memberName,
-        email: memberEmail,
-        memberId: memberId,
-        className: className,
-        startTime: bookingDate.toISOString(), 
-        endTime: endDate.toISOString()
-      };
-
-      callScript(payload)
-      .then(result => {
-        console.log("Server response:", result);
-        if (result.status === "success") {
-          button.textContent = `Booked ${formatBookingDay(bookingDate)} ✓`;
-          saveToHistoryLog(className, "Group", bookingDate.toISOString());
-
-
-          button.style.backgroundColor = "#28a745";
-          button.style.color = "white";
-        } else {
-          alert("Booking failed: " + result.message);
-          button.textContent = originalText;
-          button.disabled = false;
-        }
-      })
-      .catch(netError => {
-        console.error("Network connection error:", netError);
-        alert(BOOKING_UNCONFIRMED_MESSAGE);
-        button.textContent = originalText;
-        button.disabled = false;
-      });
-
-    } catch (err) {
-      console.error("Critical frontend processing error occurred:", err);
-      alert("Application script failed: " + err.message);
-      button.textContent = originalText;
-      button.disabled = false;
-    }
+  if (start <= new Date()) {
+    alert("That time has already passed. Please choose a later time.");
+    return false;
   }
-});
-
-// =========================================================================
-// 5. INDIVIDUAL GYM SESSION CALENDAR BOOKING PIPELINE (FIXED REDIRECT)
-// =========================================================================
-function bookIndividualSession() {
-  const dateInput = document.getElementById('session-date');
-  const timeSelect = document.getElementById('session-time');
-  const bookBtn = document.getElementById('book-session-btn');
-  
-  if (!dateInput || !timeSelect || !bookBtn) return;
-  
-  const chosenDate = dateInput.value;
-  const chosenTime = timeSelect.value;
-  
-  if (!chosenDate || !chosenTime) {
-    alert("Please select both a date and a time slot before booking.");
-    return;
-  }
-  
-  const originalText = bookBtn.textContent;
-  bookBtn.textContent = "Booking...";
-  bookBtn.disabled = true;
-  
   try {
-    const startDateTime = new Date(`${chosenDate}T${chosenTime}:00`);
-    if (startDateTime <= new Date()) {
-      alert("That time has already passed. Please choose a later time.");
-      bookBtn.textContent = originalText;
-      bookBtn.disabled = false;
-      populateSessionTimes();
-      return;
-    }
-    const endDateTime = new Date(startDateTime.getTime() + (60 * 60 * 1000));
-    
-    const memberName = localStorage.getItem('iron_pulse_name') || 'Gym Member';
-    const memberEmail = localStorage.getItem('iron_pulse_username') || 'member@example.com';
-    const memberId = localStorage.getItem('iron_pulse_id') || 'ID-TEMP';
-    
- 
-    
-    const payload = {
-      action: 'bookSession', 
-      name: memberName,
-      email: memberEmail,
-      memberId: memberId,
-      className: `Gym Session (${memberId})`, 
-      startTime: startDateTime.toISOString(),
-      endTime: endDateTime.toISOString()
-    };
-    
-    callScript(payload)
-    .then(result => {
-      if (result.status === "success") {
-        handleBookingSuccess(bookBtn, originalText, dateInput, timeSelect);
-        saveToHistoryLog(`Gym Session (${memberId})`, "Individual", startDateTime.toISOString());
-
-
-      } else {
-        alert("Booking failed: " + result.message);
-        bookBtn.textContent = originalText;
-        bookBtn.disabled = false;
-      }
-    })
-    .catch(netError => {
-      console.error("Session booking not confirmed:", netError);
-      alert(BOOKING_UNCONFIRMED_MESSAGE);
-      bookBtn.textContent = originalText;
-      bookBtn.disabled = false;
+    const result = await callScript({
+      action: isClass ? "bookClass" : "bookSession",
+      name: localStorage.getItem("iron_pulse_name") || "Gym Member",
+      email: localStorage.getItem("iron_pulse_username") || "member@example.com",
+      memberId,
+      className: name,
+      startTime: start.toISOString(),
+      endTime: new Date(start.getTime() + 60 * 60 * 1000).toISOString()
     });
-    
+    if (result.status !== "success") {
+      alert("Booking failed: " + result.message);
+      return false;
+    }
   } catch (err) {
-    console.error("Critical frontend processing error occurred:", err);
-    alert("Application script failed: " + err.message);
-    bookBtn.textContent = originalText;
-    bookBtn.disabled = false;
+    console.error("Booking not confirmed:", err);
+    alert(BOOKING_UNCONFIRMED_MESSAGE);
+    return false;
   }
+  saveToHistoryLog(name, isClass ? "Group" : "Individual", start.toISOString());
+  return true;
 }
-
-function handleBookingSuccess(button, originalText, dateInput, timeSelect) {
-  button.textContent = "Booked! ✓";
-  button.style.backgroundColor = "#28a745";
-  button.style.color = "white";
-  
-  setTimeout(() => {
-    button.textContent = originalText;
-    button.style.backgroundColor = "";
-    button.style.color = "";
-    button.disabled = false;
-    if (dateInput) dateInput.value = "";
-    if (timeSelect) populateSessionTimes();
-  }, 4000);
-}
-
-window.bookIndividualSession = bookIndividualSession;
-
-
-
-
 
 function openNutritionModal() {
   const modal = document.getElementById("nutrition-modal");
@@ -818,20 +658,18 @@ function addMealLog() {
   const macroInputs = ["protein", "carbs", "fats"].map(name => document.getElementById(`meal-${name}`));
   const [protein, carbs, fats] = macroInputs.map(input => Number(input.value) || 0);
 
-  const dateKey = getTrackerDateKey();
-  const currentLogs = JSON.parse(localStorage.getItem(dateKey)) || [];
-
-  currentLogs.push({
-    type: mealType,
-    description: description,
-    calories: calories,
-    protein, carbs, fats
-  });
-
-  localStorage.setItem(dateKey, JSON.stringify(currentLogs));
   descInput.value = "";
   calsInput.value = "";
   macroInputs.forEach(input => { input.value = ""; });
+  logMeal({ type: mealType, description, calories, protein, carbs, fats });
+}
+
+// meal: { type, description, calories, protein, carbs, fats }
+function logMeal(meal) {
+  const dateKey = getTrackerDateKey();
+  const currentLogs = JSON.parse(localStorage.getItem(dateKey)) || [];
+  currentLogs.push(meal);
+  localStorage.setItem(dateKey, JSON.stringify(currentLogs));
   loadNutritionTracker();
 
   // Sync silently to Google Sheets
@@ -840,10 +678,12 @@ function addMealLog() {
     memberId: localStorage.getItem("iron_pulse_id") || "ID-TEMP",
     name: localStorage.getItem("iron_pulse_name") || "Gym Member",
     username: localStorage.getItem("iron_pulse_username") || "anon",
-    mealType: mealType,
-    description: description,
-    calories: calories,
-    protein, carbs, fats
+    mealType: meal.type,
+    description: meal.description,
+    calories: meal.calories,
+    protein: meal.protein,
+    carbs: meal.carbs,
+    fats: meal.fats
   });
 }
 
@@ -884,74 +724,6 @@ window.secureLogout = secureLogout;
 window.addMealLog = addMealLog;
 window.resetNutritionTracker = resetNutritionTracker;
 window.secureLogout = secureLogout;
-
-function populateSessionDates() {
-  const dateSelect = document.getElementById("session-date");
-  if (!dateSelect) return;
-
-  dateSelect.innerHTML = '<option value="" disabled selected>Choose a date...</option>';
-  const today = new Date();
-
-  for (let i = 0; i < 14; i++) {
-    const futureDate = new Date(today);
-    futureDate.setDate(today.getDate() + i);
-
-    const year = futureDate.getFullYear();
-    const month = String(futureDate.getMonth() + 1).padStart(2, '0');
-    const day = String(futureDate.getDate()).padStart(2, '0');
-    const isoValue = `${year}-${month}-${day}`;
-
-    const readableLabel = futureDate.toLocaleDateString('en-CA', {
-      weekday: 'short',
-      month: 'short',
-      day: 'numeric'
-    });
-
-    const option = document.createElement("option");
-    option.value = isoValue;
-    option.textContent = i === 0 ? `Today (${readableLabel})` : readableLabel;
-    dateSelect.appendChild(option);
-  }
-}
-
-document.addEventListener("DOMContentLoaded", populateSessionDates);
-
-// Offer only times when the gym is open on the chosen day and that haven't passed
-function populateSessionTimes() {
-  const dateSelect = document.getElementById("session-date");
-  const timeSelect = document.getElementById("session-time");
-  if (!dateSelect || !timeSelect) return;
-
-  const addOption = (value, text) => {
-    const option = document.createElement("option");
-    option.value = value;
-    option.textContent = text;
-    timeSelect.appendChild(option);
-    return option;
-  };
-
-  timeSelect.innerHTML = "";
-  const placeholder = addOption("", "Choose a date first...");
-  placeholder.disabled = true;
-  placeholder.selected = true;
-  if (!dateSelect.value) return;
-
-  const now = new Date();
-  const day = new Date(`${dateSelect.value}T00:00:00`).getDay();
-  const hours = (day === 0 || day === 6) ? WEEKEND_SESSION_HOURS : WEEKDAY_SESSION_HOURS;
-
-  for (let hour = hours.first; hour <= hours.last; hour++) {
-    const value = `${String(hour).padStart(2, '0')}:00`;
-    if (new Date(`${dateSelect.value}T${value}:00`) <= now) continue;
-    addOption(value, `${String(hour % 12 || 12).padStart(2, '0')}:00 ${hour < 12 ? "AM" : "PM"}`);
-  }
-
-  placeholder.textContent = timeSelect.options.length > 1
-    ? "Choose an hour..."
-    : "No times left on this day";
-}
-
-document.getElementById("session-date")?.addEventListener("change", populateSessionTimes);
 
 // =========================================================================
 // 11. CLOUD HISTORY SYNC (PULLS LOGS FROM GOOGLE SHEETS ON LOGIN)
@@ -1158,17 +930,17 @@ async function loadCommunityPosts(silent = false) {
     feed.innerHTML = mainPosts.map(post => {
       const replies = repliesMap[post.postId] || [];
       const coachTag = post.role === "Coach"
-        ? `<span style="font-size: 0.68rem; background: #45f3ff; color: #0b0c10; font-weight: 700; padding: 1px 6px; border-radius: 8px; margin-left: 4px;">COACH</span>`
+        ? `<span style="font-size: 0.68rem; background: #ffffff; color: #0b0c10; font-weight: 700; padding: 1px 6px; border-radius: 8px; margin-left: 4px;">COACH</span>`
         : "";
 
       const repliesHTML = replies.length > 0 ? `
-        <div style="margin-top: 10px; padding-left: 12px; border-left: 2px solid #45f3ff44; display: flex; flex-direction: column; gap: 8px;">
+        <div style="margin-top: 10px; padding-left: 12px; border-left: 2px solid #ffffff44; display: flex; flex-direction: column; gap: 8px;">
           ${replies.map(r => `
-            <div style="background-color: #141a21; border-radius: 6px; padding: 8px 10px;">
+            <div style="background-color: #1b1b1e; border-radius: 6px; padding: 8px 10px;">
               <div style="display: flex; justify-content: space-between; align-items: center; margin-bottom: 4px;">
                 <div>
                   <strong style="color: #ffffff; font-size: 0.85rem;">${escapeCommunityHTML(r.author)}</strong>
-                  ${r.role === "Coach" ? `<span style="font-size: 0.65rem; background: #45f3ff; color: #0b0c10; font-weight: 700; padding: 1px 5px; border-radius: 6px; margin-left: 4px;">COACH</span>` : ""}
+                  ${r.role === "Coach" ? `<span style="font-size: 0.65rem; background: #ffffff; color: #0b0c10; font-weight: 700; padding: 1px 5px; border-radius: 6px; margin-left: 4px;">COACH</span>` : ""}
                 </div>
                 <small style="color: var(--text-muted); font-size: 0.7rem;">${escapeCommunityHTML(r.timestamp)}</small>
               </div>
@@ -1179,11 +951,11 @@ async function loadCommunityPosts(silent = false) {
       ` : "";
 
       return `
-        <div class="community-post-card" style="background-color: #0b0c10; border: 1px solid #45f3ff22; border-radius: 8px; padding: 14px;">
+        <div class="community-post-card" style="background-color: #0b0c10; border: 1px solid #ffffff22; border-radius: 8px; padding: 14px;">
           <div style="display: flex; justify-content: space-between; align-items: center; margin-bottom: 8px;">
             <div>
               <strong style="color: #ffffff; font-size: 0.95rem;">${escapeCommunityHTML(post.author)}</strong>${coachTag}
-              <span style="font-size: 0.72rem; color: #45f3ff; background: #45f3ff15; padding: 2px 8px; border-radius: 12px; margin-left: 6px;">
+              <span style="font-size: 0.72rem; color: #ffffff; background: #ffffff15; padding: 2px 8px; border-radius: 12px; margin-left: 6px;">
                 ${escapeCommunityHTML(post.category)}
               </span>
             </div>
@@ -1194,7 +966,7 @@ async function loadCommunityPosts(silent = false) {
 
           <div style="display: flex; justify-content: space-between; align-items: center; border-top: 1px solid #ffffff10; padding-top: 8px;">
             <div style="display: flex; gap: 8px;">
-              <button type="button" onclick="handleLikePost('${escapeCommunityHTML(post.postId)}', this)" style="background: none; border: 1px solid #45f3ff33; color: #45f3ff; border-radius: 14px; padding: 4px 12px; font-size: 0.78rem; cursor: pointer;">
+              <button type="button" onclick="handleLikePost('${escapeCommunityHTML(post.postId)}', this)" style="background: none; border: 1px solid #ffffff33; color: #ffffff; border-radius: 14px; padding: 4px 12px; font-size: 0.78rem; cursor: pointer;">
                 👍 Like (<span>${post.likes || 0}</span>)
               </button>
               <button type="button" onclick="toggleReplyForm('${escapeCommunityHTML(post.postId)}')" style="background: none; border: 1px solid #ffffff22; color: #c5c6c7; border-radius: 14px; padding: 4px 12px; font-size: 0.78rem; cursor: pointer;">
@@ -1210,8 +982,8 @@ async function loadCommunityPosts(silent = false) {
 
           <!-- Inline Reply Form -->
           <form id="reply-form-${escapeCommunityHTML(post.postId)}" onsubmit="handleReplySubmit(event, '${escapeCommunityHTML(post.postId)}')" style="display: none; margin-top: 10px; gap: 6px;">
-            <input type="text" id="reply-input-${escapeCommunityHTML(post.postId)}" placeholder="Write a reply..." required style="flex: 1; padding: 8px 10px; border: 1px solid #45f3ff33; background-color: #141a21; color: #ffffff; border-radius: 6px; font-size: 0.85rem;">
-            <button type="submit" style="padding: 8px 12px; background-color: #45f3ff; color: #0b0c10; border: none; border-radius: 6px; font-weight: 700; font-size: 0.8rem; cursor: pointer;">Send</button>
+            <input type="text" id="reply-input-${escapeCommunityHTML(post.postId)}" placeholder="Write a reply..." required style="flex: 1; padding: 8px 10px; border: 1px solid #ffffff33; background-color: #1b1b1e; color: #ffffff; border-radius: 6px; font-size: 0.85rem;">
+            <button type="submit" style="padding: 8px 12px; background-color: #ffffff; color: #0b0c10; border: none; border-radius: 6px; font-weight: 700; font-size: 0.8rem; cursor: pointer;">Send</button>
           </form>
         </div>
       `;
@@ -1329,8 +1101,8 @@ function applyUserRole(role) {
   const dmModalTitle = document.getElementById("dm-modal-title");
 
   if (coachBanner) coachBanner.style.display = isCoach ? "flex" : "none";
-  if (dmBtnText) dmBtnText.innerText = isCoach ? "Member DMs" : "Coach Direct";
-  if (dmModalTitle) dmModalTitle.innerText = isCoach ? "📩 Member Direct Messages" : "📩 Direct Message: Coach";
+  if (dmBtnText) dmBtnText.innerText = isCoach ? "Member messages" : "Message my coach";
+  if (dmModalTitle) dmModalTitle.innerText = isCoach ? "Member messages" : "Message my coach";
 
   if (isCoach) {
     loadMemberRoster();
@@ -1451,9 +1223,9 @@ function renderDMThread() {
   feed.innerHTML = thread.map(msg => {
     const isMine = isCoach ? (msg.sender === "Coach") : (msg.sender === currentUser);
     const align = isMine ? "flex-end" : "flex-start";
-    const bg = isMine ? "#45f3ff" : "#1f2833";
-    const textColor = isMine ? "#0b0c10" : "#ffffff";
-    const border = isMine ? "none" : "1px solid #45f3ff33";
+    const bg = isMine ? "#d40812" : "#26262a";
+    const textColor = "#ffffff";
+    const border = isMine ? "none" : "1px solid #ffffff33";
     const timeStr = new Date(msg.timestamp).toLocaleTimeString([], { hour: "2-digit", minute: "2-digit" });
 
     return `
@@ -1897,11 +1669,11 @@ if (openScannerBtn && closeScannerBtn && scannerModal) {
     jumps.forEach((jump) => {
       const isPR = jump.inches === maxIn;
       const row = document.createElement("div");
-      row.style.cssText = "display: flex; justify-content: space-between; align-items: center; padding: 8px 10px; background: #0b0c10; border-radius: 6px; margin-bottom: 6px; font-size: 0.85rem; border: 1px solid #45f3ff22;";
+      row.style.cssText = "display: flex; justify-content: space-between; align-items: center; padding: 8px 10px; background: #0b0c10; border-radius: 6px; margin-bottom: 6px; font-size: 0.85rem; border: 1px solid #ffffff22;";
       row.innerHTML = `
         <div>
           <span>🚀 <strong>${jump.inches.toFixed(1)} in</strong> (${jump.cm.toFixed(1)} cm)</span>
-          ${isPR ? '<span style="margin-left: 6px; padding: 2px 6px; background: #45f3ff22; color: #45f3ff; border-radius: 4px; font-size: 0.7rem; font-weight: bold;">PR</span>' : ""}
+          ${isPR ? '<span style="margin-left: 6px; padding: 2px 6px; background: #ffffff22; color: #ffffff; border-radius: 4px; font-size: 0.7rem; font-weight: bold;">PR</span>' : ""}
           <span style="display: block; font-size: 0.75rem; color: var(--text-muted);">${jump.date} • ${jump.hangTime.toFixed(3)}s</span>
         </div>
         <button type="button" data-id="${jump.id}" class="vj-delete-btn" style="background: transparent; border: none; color: #ff6b6b; font-size: 1rem; cursor: pointer; padding: 4px 8px;">&times;</button>
