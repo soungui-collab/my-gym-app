@@ -1,0 +1,986 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <script>
+    // Trial page only: lists problems at the top of the screen so they can be read from a screenshot
+    const trialNotes = [];
+    function trialNote(text) {
+      trialNotes.push(text);
+      const box = document.getElementById("trial-notes");
+      if (box) box.textContent = "TRIAL PAGE. " + trialNotes.slice(-6).join(" | ");
+    }
+    addEventListener("error", event => trialNote(`Error: ${event.message} (${String(event.filename).split("/").pop()}:${event.lineno})`));
+    addEventListener("unhandledrejection", event => trialNote(`Error: ${event.reason}`));
+    ["error", "warn"].forEach(kind => {
+      const original = console[kind];
+      console[kind] = (...parts) => { trialNote(parts.join(" ")); original.apply(console, parts); };
+    });
+    addEventListener("click", event => {
+      const target = event.target.closest("button, a, label") || event.target;
+      trialNote(`Tap: ${target.id || target.textContent.trim().slice(0, 20) || target.tagName}`);
+    }, true);
+    addEventListener("DOMContentLoaded", () => trialNote(
+      `${navigator.standalone ? "Home screen" : "Browser"}, saved copy ${navigator.serviceWorker && navigator.serviceWorker.controller ? "on" : "off"}`));
+  </script>
+  <meta charset="UTF-8">
+  <link rel="icon" type="image/png" href="logo.png">
+  <link rel="apple-touch-icon" href="logo.png">
+  <meta name="robots" content="noindex">
+  <meta name="mobile-web-app-capable" content="yes">
+  <meta name="viewport" content="width=device-width, initial-scale=1.0">
+  <title>Soungui</title>
+
+
+
+  <style>
+      <!-- ORIGINAL DARK THEME STYLING ARSENAL -->
+    /* Isolate Google Docs & Sheets HTML from global dark-theme overrides */
+  .google-formatted-wrapper {
+    background-color: #ffffff !important;
+    color: #000000 !important;
+    padding: 20px !important;
+    border-radius: 10px !important;
+    overflow-x: auto !important;
+    box-shadow: 0 4px 12px rgba(0, 0, 0, 0.25) !important;
+    text-align: left !important;
+  }
+
+  .google-formatted-wrapper table {
+    border-collapse: collapse !important;
+    margin: 0 !important;
+    width: auto !important;
+    background: transparent !important;
+  }
+
+  .google-formatted-wrapper td,
+  .google-formatted-wrapper th {
+    box-sizing: border-box !important;
+    line-height: 1.3 !important;
+  }
+
+  .google-formatted-wrapper img {
+    max-width: 100% !important;
+    height: auto !important;
+    
+
+  }
+    :root {
+      --bg-color: #050505;       /* Deep True Black background */
+      --card-bg: #121212;        /* Dark Charcoal Black for your text cards */
+      --text-color: #ffffff;     /* Crisp White for readable text */
+      --text-muted: #a0a0a0;     /* Muted Grey for description subtitles */
+      --accent-color: #e50914;   /* High-performance Crimson Red for your buttons & badges */
+      --danger-color: #ff3333;   /* Emergency Warning Red */
+      --border-color: #262626;   /* Subtle dark grey lines to separate layout blocks cleanly */
+    }
+
+    body {
+      background-color: var(--bg-color);
+      color: var(--text-color);
+      font-family: -apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, Helvetica, Arial, sans-serif;
+      margin: 0;
+      padding: 0;
+      display: flex;
+      justify-content: center;
+    }
+
+    .app-container {
+      width: 100%;
+      max-width: 480px;
+      padding: 20px 16px;
+      box-sizing: border-box;
+    }
+
+    header {
+      text-align: center;
+      margin-bottom: 24px;
+    }
+
+    header h1 {
+      font-size: 1.65rem;
+      margin: 0 0 4px 0;
+      text-transform: uppercase;
+      letter-spacing: 1px;
+    }
+
+    header p {
+      color: var(--accent-color);
+      margin: 0;
+      font-size: 0.9rem;
+      font-weight: 600;
+      letter-spacing: 0.5px;
+    }
+
+    .card {
+      background-color: var(--card-bg);
+      border-radius: 12px;
+      padding: 20px 16px;
+      margin-bottom: 20px;
+      box-shadow: 0 4px 12px rgba(0,0,0,0.3);
+      box-sizing: border-box;
+    }
+
+    .card h2 {
+      font-size: 1.15rem;
+      margin-top: 0;
+      margin-bottom: 12px;
+      color: #ffffff;
+    }
+
+    .form-group {
+      margin-bottom: 16px;
+      text-align: left;
+    }
+
+    .form-group label {
+      display: block;
+      font-size: 0.8rem;
+      color: var(--text-muted);
+      margin-bottom: 6px;
+      text-transform: uppercase;
+      letter-spacing: 0.5px;
+    }
+
+    .form-group input {
+      width: 100%;
+      padding: 12px;
+      border: 1px solid #ffffff33;
+      background-color: #0b0c10;
+      color: #ffffff;
+      border-radius: 8px;
+      box-sizing: border-box;
+      font-size: 0.95rem;
+    }
+
+    .form-group input:focus {
+      outline: none;
+      border-color: var(--accent-color);
+    }
+
+    .action-btn {
+      width: 100%;
+      padding: 14px;
+      background-color: var(--accent-color);
+      color: #ffffff;
+      border: none;
+      border-radius: 8px;
+      font-size: 1rem;
+      font-weight: bold;
+      cursor: pointer;
+      text-transform: uppercase;
+      letter-spacing: 0.5px;
+      transition: background 0.2s;
+    }
+
+    .action-btn:disabled {
+      background-color: #444444;
+      color: #888888;
+      cursor: not-allowed;
+    }
+
+    /* Original Status Pass Layout */
+    .profile-pass {
+      background: linear-gradient(135deg, #1b1b1e 0%, #0b0c10 100%);
+      border: 1px solid #ffffff22;
+      border-radius: 12px;
+      padding: 20px;
+      margin-bottom: 25px;
+      text-align: left;
+      position: relative;
+    }
+
+    .profile-name {
+      font-size: 1.35rem;
+      font-weight: bold;
+      color: #ffffff;
+      margin-bottom: 4px;
+    }
+
+    .profile-email {
+      font-size: 0.85rem;
+      color: var(--accent-color);
+      margin-bottom: 14px;
+    }
+
+    /* Class Booking Roster Elements */
+    .class-item {
+      display: flex;
+      justify-content: space-between;
+      align-items: center;
+      padding: 12px 0;
+      border-bottom: 1px solid #ffffff11;
+    }
+
+    .class-item:last-child {
+      border-bottom: none;
+    }
+
+    .class-info {
+      text-align: left;
+    }
+
+    .class-info h3 {
+      margin: 0 0 4px 0;
+      font-size: 0.95rem;
+      color: #ffffff;
+    }
+
+    .class-info p {
+      margin: 0;
+      font-size: 0.8rem;
+      color: var(--text-muted);
+    }
+
+    .book-btn {
+      background-color: var(--accent-color);
+      color: white;
+      border: none;
+      padding: 8px 16px;
+      border-radius: 6px;
+      font-weight: bold;
+      font-size: 0.85rem;
+      cursor: pointer;
+    }
+
+    .book-btn:disabled {
+      background-color: #444444;
+      color: #888888;
+      cursor: not-allowed;
+    }
+
+    .logout-btn {
+      width: 100%;
+      background: transparent;
+      border: 1px solid var(--danger-color);
+      color: var(--danger-color);
+      padding: 12px;
+      border-radius: 8px;
+      font-weight: bold;
+      font-size: 0.9rem;
+      cursor: pointer;
+      margin-top: 10px;
+      text-transform: uppercase;
+    }
+
+    /* 🆕 NEW NUTRITION PLAN DESIGN SYSTEM PRESETS */
+    #nutrition-display h3 {
+      color: var(--accent-color);
+      margin-top: 16px;
+      margin-bottom: 6px;
+      font-size: 1.05rem;
+      text-transform: uppercase;
+      letter-spacing: 0.5px;
+    }
+
+    #nutrition-display p {
+      margin-top: 0;
+      margin-bottom: 12px;
+      line-height: 1.5;
+      font-size: 0.9rem;
+      color: #ffffff;
+    }
+
+    #nutrition-display li {
+      margin-left: 16px;
+      margin-bottom: 6px;
+      font-size: 0.9rem;
+      line-height: 1.4;
+      color: var(--text-muted);
+    }
+
+    /* Modal Overlay Specifics */
+    .modal-overlay {
+      display: none; 
+      position: fixed; 
+      top: 0; 
+      left: 0; 
+      width: 100%; 
+      height: 100%; 
+      background: rgba(0,0,0,0.75); 
+      justify-content: center; 
+      align-items: center; 
+      z-index: 1000;
+      padding: 16px;
+      box-sizing: border-box;
+    }
+
+    .modal-box {
+      background: #121212; 
+      border: 1px solid var(--border-color);
+      padding: 24px; 
+      border-radius: 12px; 
+      max-width: 440px; 
+      width: 100%; 
+      max-height: 75vh; 
+      overflow-y: auto; 
+      position: relative;
+      box-sizing: border-box;
+    }
+      /* Mobile-friendly scrolling and sizing for Google Sheets & Docs */
+  .google-formatted-wrapper {
+    width: 100% !important;
+    max-width: 100% !important;
+    overflow-x: auto !important;
+    -webkit-overflow-scrolling: touch !important;
+  }
+
+  
+  
+  /* Progress, goals, alerts and suggestion box */
+  .upgrade-note { font-size: 0.85rem; color: var(--text-muted); margin: 8px 0 12px; }
+  .upgrade-error { font-size: 0.85rem; color: #ff6b6b; margin: 0 0 10px; }
+  .upgrade-heading { font-size: 0.95rem; margin: 18px 0 8px; }
+  .upgrade-input { width: 100%; padding: 12px; border: 1px solid #ffffff33; background-color: #0b0c10; color: #ffffff; border-radius: 8px; box-sizing: border-box; font: inherit; font-size: 1rem; }
+  .upgrade-close { position: absolute; top: 8px; right: 8px; width: 44px; height: 44px; background: none; border: none; font-size: 1.5rem; color: var(--text-muted); cursor: pointer; }
+  .modal-box > h2 { margin: 0 40px 12px 0; font-size: 1.3rem; }
+  .progress-summary { display: flex; justify-content: space-between; align-items: baseline; color: var(--text-muted); font-size: 0.9rem; }
+  .progress-number { font-size: 1.6rem; font-weight: bold; color: #ffffff; }
+  .progress-track { height: 8px; border-radius: 4px; background: #2a2a2a; overflow: hidden; margin: 8px 0; }
+  .progress-fill { height: 100%; width: 0; background: var(--accent-color); }
+  .badge-list { display: grid; grid-template-columns: repeat(3, 1fr); gap: 8px; }
+  .badge-item { background: #0b0c10; border-radius: 8px; padding: 10px 6px; text-align: center; font-size: 0.75rem; color: #ffffff; }
+  .badge-item span { display: block; font-size: 1.5rem; margin-bottom: 4px; }
+  .badge-item small { display: block; color: var(--text-muted); margin-top: 2px; }
+  .badge-item.locked { color: var(--text-muted); }
+  .badge-item.locked span { filter: grayscale(1); opacity: 0.45; }
+  .goal-item { background: #0b0c10; border-radius: 8px; padding: 12px; margin-bottom: 10px; }
+  .goal-item strong { overflow-wrap: anywhere; }
+  .goal-item p { margin: 4px 0; font-size: 0.82rem; color: var(--text-muted); }
+  .goal-buttons { display: flex; flex-wrap: wrap; gap: 8px; margin-top: 8px; }
+  .goal-buttons button { background: #262626; border: 1px solid #3a3a3a; color: #ffffff; border-radius: 6px; min-height: 40px; padding: 0 12px; font-size: 0.82rem; cursor: pointer; }
+  .goal-update { display: flex; gap: 8px; margin-top: 8px; }
+  .goal-update input { flex: 1; min-width: 0; }
+  .question { border: none; margin: 0 0 18px; padding: 0; min-width: 0; }
+  .question legend { padding: 0; margin-bottom: 8px; font-size: 0.95rem; line-height: 1.4; }
+  .question label { display: flex; align-items: center; gap: 10px; min-height: 40px; font-size: 0.95rem; cursor: pointer; }
+  .question input[type="radio"], .question input[type="checkbox"] { width: 20px; height: 20px; margin: 0; flex: none; accent-color: var(--accent-color); }
+  .plan-block h3 { font-size: 1rem; margin: 18px 0 6px; }
+  .plan-block h4 { font-size: 0.9rem; margin: 12px 0 4px; color: #ffffff; }
+  .plan-block ul { margin: 0 0 8px; padding-left: 20px; font-size: 0.9rem; line-height: 1.5; color: #d0d0d0; }
+  .goal-numbers { display: grid; grid-template-columns: repeat(3, 1fr); gap: 8px; }
+  .member-alert { display: flex; width: 100%; align-items: center; gap: 10px; text-align: left; background: #1b1b1e; border: 1px solid #ffffff; color: #ffffff; border-radius: 10px; padding: 12px 14px; margin-bottom: 10px; font: inherit; font-size: 0.9rem; cursor: pointer; }
+  </style>
+  <link rel="stylesheet" href="v28/layout.css">
+  <style>body { padding-top: 88px !important; }</style>
+</head>
+<body>
+<div id="trial-notes" style="position: fixed; inset: 0 0 auto; z-index: 99999; box-sizing: border-box; height: 80px; overflow: hidden; pointer-events: none; font: 12px/16px monospace; padding: 8px 12px; background: #5a4300; color: #fff; overflow-wrap: anywhere;">TRIAL PAGE</div>
+
+  <div class="app-container">
+    <header id="login-header">
+      <img src="logo-192.png" alt="">
+      <h1>Soungui Fitness</h1>
+      <p id="auth-subtitle">Member app</p>
+    </header>
+
+    <!-- =========================================================================
+         A. AUTHENTICATION LANDING CARD (Sign In / Sign Up)
+         ========================================================================= -->
+    <div id="auth-card" class="card">
+      <h2 id="auth-title">Access Member Portal</h2>
+      <p id="login-notice" class="upgrade-note" style="display: none; color: #ffffff;">Please log in again. We've made logins safer. If you don't remember your password, tap Forgot Password below.</p>
+      
+      <div id="reg-name-group" class="form-group" style="display: none;">
+        <label>Full Name</label>
+        <input type="text" id="user-name" placeholder="John Doe">
+      </div>
+
+      <div id="reg-email-group" class="form-group" style="display: none;">
+        <label>Email Address</label>
+        <input type="email" id="user-email" placeholder="johndoe@example.com">
+      </div>
+
+      <div class="form-group">
+        <label>Username</label>
+        <input type="text" id="user-username" placeholder="enter your username">
+      </div>
+
+      <div class="form-group">
+        <label>Password</label>
+        <input type="password" id="user-password" placeholder="••••••••">
+      </div>
+
+      <button id="activate-profile-btn" class="action-btn" onclick="handleAuthAction()">Enter Portal</button>
+
+<p style="margin-top: 16px; font-size: 0.85rem; color: var(--text-muted); text-align: center;">
+  <span id="toggle-text">Don't have an account?</span> 
+  <a href="#" id="toggle-auth-btn" onclick="toggleAuthMode(event)" style="color: var(--accent-color); font-weight: bold; text-decoration: none;">Create an Account</a>
+</p>
+
+<p style="margin-top: 8px; font-size: 0.85rem; text-align: center;">
+  <a href="#" onclick="toggleForgotModal(true); return false;" style="color: var(--text-muted); text-decoration: underline;">Forgot Password?</a>
+</p>
+
+</div>
+
+<div id="forgot-password-box" style="display: none; border: 1px solid var(--text-muted); padding: 16px; margin-top: 16px; border-radius: 8px;">
+  <h3 style="margin-top: 0;">Reset Password</h3>
+
+  <div id="fp-step-1">
+    <input type="email" id="fp-email" placeholder="Enter your account email" required style="width: 100%; margin-bottom: 10px; padding: 8px; box-sizing: border-box;" />
+    <button type="button" class="action-btn" onclick="sendResetCode()" style="margin-bottom: 8px;">Send Reset Code</button>
+    <button type="button" onclick="toggleForgotModal(false)" style="background: none; border: none; color: var(--text-muted); cursor: pointer; width: 100%;">Cancel</button>
+  </div>
+
+  <div id="fp-step-2" style="display: none;">
+    <p style="font-size: 0.85rem; color: var(--accent-color);">Check your email for a 6-digit code.</p>
+    <input type="text" id="fp-code" placeholder="6-Digit Code" maxlength="6" required style="width: 100%; margin-bottom: 10px; padding: 8px; box-sizing: border-box;" />
+    <input type="password" id="fp-new-password" placeholder="New Password" required style="width: 100%; margin-bottom: 10px; padding: 8px; box-sizing: border-box;" />
+    <button type="button" class="action-btn" onclick="submitNewPassword()">Update Password</button>
+  </div>
+
+  <p id="fp-status" style="margin-top: 10px; font-size: 0.85rem; font-weight: bold;"></p>
+</div>
+
+    <!-- =========================================================================
+         B. MEMBER LOGGED-IN DASHBOARD PANEL (Hidden on load)
+         ========================================================================= -->
+    <div id="dashboard-view" style="display: none;">
+
+      <!-- TODAY -->
+      <section id="tab-today" class="tab-page">
+        <div class="today-top">
+          <button type="button" class="photo-btn" aria-label="Change my picture" onclick="openPhotoModal()" disabled><img class="member-photo" src="logo-192.png" alt=""><span class="photo-hint"><svg class="icon" viewBox="0 0 24 24" aria-hidden="true"><path d="M4 8h4l2-3h4l2 3h4v11H4z"/><circle cx="12" cy="13" r="3"/></svg></span></button>
+          <h2 id="greeting">Hi</h2>
+          <button type="button" class="round-btn" aria-label="Messages" onclick="openDMModal()"><svg class="icon" viewBox="0 0 24 24" aria-hidden="true"><path d="M4 5h16v11H10l-5 4v-4H4z"/></svg><span id="dm-unread-badge" class="count" style="display: none;">0</span></button>
+          <button type="button" class="round-btn" aria-label="Everything else" onclick="showTab('more')"><svg class="icon" viewBox="0 0 24 24" aria-hidden="true"><path d="M4 7h16M4 12h16M4 17h16"/></svg><span id="menu-dot" class="count dot" style="display: none;"></span></button>
+        </div>
+        <div id="coach-banner" style="display: none; background-color: #1b1b1e; border-radius: 14px; padding: 12px 16px; justify-content: space-between; align-items: center;">
+  <span style="color: #ffffff; font-weight: 700; font-size: 0.9rem;">⚡ COACH MODE ACTIVE</span>
+  <span style="color: var(--text-muted); font-size: 0.8rem;">Full member messaging enabled</span>
+</div>
+        <!-- New messages, posts, badges and upcoming bookings (filled by upgrades.js) -->
+        <div id="member-alerts" aria-live="polite"></div>
+        <div id="today-days" class="day-strip"></div>
+        <div id="today-hero" class="hero"></div>
+        <button type="button" class="today-row" id="today-workout">
+          <span class="today-icon"><svg class="icon" viewBox="0 0 24 24" aria-hidden="true"><path d="M3 9v6M6 6v12M18 6v12M21 9v6M6 12h12"/></svg></span>
+          <span class="today-text">
+            <span class="today-line"><strong id="today-workout-title">Workout</strong><span id="today-workout-note"></span></span>
+            <span class="progress-track"><span id="today-workout-bar" class="progress-fill"></span></span>
+          </span>
+        </button>
+        <button type="button" class="today-row" id="today-food">
+          <span class="today-icon"><svg class="icon" viewBox="0 0 24 24" aria-hidden="true"><path d="M12 8c-3-3-8-1-8 5 0 4 3 8 5 8 1 0 2-.7 3-.7s2 .7 3 .7c2 0 5-4 5-8 0-6-5-8-8-5zM12 8c0-3 1-5 3-5"/></svg></span>
+          <span class="today-text">
+            <span class="today-line"><strong id="today-food-title">Food</strong><span id="today-food-note"></span></span>
+            <span class="progress-track"><span id="today-food-bar" class="progress-fill"></span></span>
+          </span>
+        </button>
+        <button type="button" class="today-row" id="today-goal">
+          <span class="today-icon"><svg class="icon" viewBox="0 0 24 24" aria-hidden="true"><path d="M7 4h10v5a5 5 0 0 1-10 0zM7 6H3c0 4 2 5 4 5M17 6h4c0 4-2 5-4 5M12 14v4M8 21h8"/></svg></span>
+          <span class="today-text">
+            <span class="today-line"><strong id="today-goal-title">Goal</strong><span id="today-goal-note"></span></span>
+            <span class="progress-track"><span id="today-goal-bar" class="progress-fill"></span></span>
+          </span>
+        </button>
+      </section>
+
+      <!-- BOOK -->
+      <section id="tab-book" class="tab-page" hidden>
+        <h2>Book</h2>
+        <div id="book-days" class="day-strip"></div>
+        <div id="book-class" class="card"></div>
+        <div class="card">
+          <h3 id="book-own-title">Train on your own</h3>
+          <div id="book-times" class="time-grid"></div>
+          <button type="button" id="book-session-btn" class="action-btn" disabled>Pick a time</button>
+        </div>
+        <details id="training-card" class="card" style="display: none;">
+          <summary><h3>Personal training</h3></summary>
+          <p id="training-day" class="muted"></p>
+          <div id="training-coaches" class="choice-row" role="group" aria-label="Coach"></div>
+          <div id="training-times" class="time-grid"></div>
+          <button type="button" id="training-send" class="action-btn" disabled>Pick a time</button>
+        </details>
+        <details id="nutrition-card" class="card" style="display: none;">
+          <summary><h3>Nutrition consultation</h3></summary>
+          <p id="nutrition-about" class="muted"></p>
+          <p id="nutrition-price"></p>
+          <div id="nutrition-how" class="choice-row" role="group" aria-label="In person or by phone"></div>
+          <div id="nutrition-phone-box">
+            <label for="nutrition-phone" class="card-label">Phone number to call</label>
+            <input type="tel" id="nutrition-phone" class="upgrade-input" autocomplete="tel" maxlength="30">
+          </div>
+          <p id="nutrition-day"></p>
+          <div id="nutrition-times" class="time-grid"></div>
+          <button type="button" id="nutrition-send" class="action-btn" disabled>Pick a time</button>
+        </details>
+        <div id="my-bookings" class="card"></div>
+        <p class="upgrade-note">Need help with a booking? <button type="button" class="link-btn" onclick="openDMModal()">Message your coach</button></p>
+      </section>
+
+      <!-- TRAIN -->
+      <section id="tab-train" class="tab-page" hidden>
+        <h2>Train</h2>
+        <button type="button" id="open-workout-btn" class="menu-row" onclick="openWorkoutModal()"><span>Routine from my coach</span></button>
+        <button type="button" id="open-assessment-btn" class="menu-row" onclick="openAssessmentModal()"><span>My fitness assessment</span></button>
+        <div class="card">
+          <label for="train-goal" class="card-label">General plan: I want to</label>
+          <select id="train-goal" class="upgrade-input"></select>
+          <div id="train-plan"></div>
+        </div>
+      </section>
+
+      <!-- FOOD -->
+      <section id="tab-food" class="tab-page" hidden>
+        <h2>Food</h2>
+        <div id="tracker-summary" class="card food-total">
+          <div>
+            <span id="total-calories" class="big-number">0</span> <span class="muted">calories today</span>
+            <span id="total-macros" class="muted"></span>
+          </div>
+          <button type="button" class="small-btn" onclick="resetNutritionTracker()">Reset day</button>
+        </div>
+        <div id="recent-meals"></div>
+        <div id="nutrition-tracker-section" class="card">
+          <h3>Add food</h3>
+  <div class="form-group">
+    <label for="meal-type">Meal</label>
+    <select id="meal-type" style="width: 100%; padding: 12px; border: 1px solid #ffffff33; background-color: #0b0c10; color: #ffffff; border-radius: 8px;">
+      <option value="Breakfast">Breakfast 🍳</option>
+      <option value="Lunch">Lunch 🥗</option>
+      <option value="Dinner">Dinner 🥩</option>
+      <option value="Snack">Snack / Shake 🍌</option>
+    </select>
+  </div>
+
+  <div class="form-group" style="display: flex; flex-wrap: wrap; gap: 16px; margin-bottom: 16px;">
+    <div style="flex: 1 1 100%;">
+      <label for="meal-desc">What did you eat?</label>
+      <!-- Wrapped input and scan button together -->
+      <div style="display: flex; gap: 8px;">
+        <input type="text" id="meal-desc" placeholder="e.g., Chicken breast & rice" style="flex: 1; min-width: 0;">
+        <button type="button" id="open-scanner-btn" class="action-btn" style="width: auto; padding: 0 14px; border: 1px solid #ffffff; color: #ffffff; background: #1b1b1e; white-space: nowrap;">
+          📷 Scan
+        </button>
+      </div>
+    </div>
+    <div style="flex: 1;">
+      <label for="meal-cals">Calories (kcal)</label>
+      <input type="number" id="meal-cals" placeholder="e.g., 450">
+    </div>
+  </div>
+<!-- Macro Inputs (Auto-filled by Barcode Scanner or entered manually) -->
+  <div class="form-group" style="display: flex; gap: 10px; margin-bottom: 16px;">
+    <div style="flex: 1;">
+      <label for="meal-protein" style="font-size: 0.8rem;">Protein (g)</label>
+      <input type="number" id="meal-protein" placeholder="e.g., 30">
+    </div>
+    <div style="flex: 1;">
+      <label for="meal-carbs" style="font-size: 0.8rem;">Carbs (g)</label>
+      <input type="number" id="meal-carbs" placeholder="e.g., 45">
+    </div>
+    <div style="flex: 1;">
+      <label for="meal-fats" style="font-size: 0.8rem;">Fats (g)</label>
+      <input type="number" id="meal-fats" placeholder="e.g., 12">
+    </div>
+  </div>
+          <button id="add-meal-btn" class="action-btn" onclick="addMealLog()">Add food</button>
+          <div id="meal-log-list"></div>
+        </div>
+        <button type="button" id="open-nutrition-btn" class="menu-row" onclick="openNutritionModal()"><span>My nutrition blueprint</span></button>
+      </section>
+
+      <!-- PROGRESS: points, badges, goals, jump test and history -->
+      <section id="tab-progress" class="tab-page" hidden>
+        <h2>Progress</h2>
+        <div id="progress-section" class="card">
+          <div class="progress-summary">
+            <div id="progress-level" class="big-number">Level 1</div>
+            <div><span id="progress-points" class="progress-number">0</span> points</div>
+          </div>
+          <div class="progress-track"><div id="progress-level-bar" class="progress-fill"></div></div>
+          <p id="progress-next" class="upgrade-note"></p>
+          <div id="badge-list" class="badge-list"></div>
+        </div>
+        <div class="card">
+          <h3>My goals</h3>
+          <div id="goal-list"></div>
+          <button type="button" class="action-btn" onclick="openGoalForm()">Set a goal</button>
+        </div>
+        <details id="vertical-jump-section" class="card">
+          <summary>Measure my vertical jump</summary>
+          <p class="upgrade-note">Record a jump or upload a clip, then mark the frames where you take off and land.</p>
+  <!-- Summary & PR Display -->
+  <div style="display: flex; justify-content: space-between; align-items: center; background: #0b0c10; padding: 12px; border-radius: 8px; margin-bottom: 16px; border: 1px solid #ffffff11;">
+    <div>
+      <span style="font-size: 0.75rem; color: var(--text-muted); display: block; text-transform: uppercase;">Calculated Vertical</span>
+      <span id="vj-result-in" style="font-size: 1.5rem; font-weight: bold; color: #ffffff;">0.0</span>
+      <span style="font-size: 0.85rem; color: var(--text-muted);">in</span>
+      <span id="vj-result-cm" style="font-size: 0.85rem; color: var(--text-muted); margin-left: 6px;">(0.0 cm)</span>
+    </div>
+    <div style="text-align: right;">
+      <span style="font-size: 0.75rem; color: var(--text-muted); display: block; text-transform: uppercase;">Hang Time / PR</span>
+      <span id="vj-hang-time" style="font-size: 1rem; font-weight: bold; color: #ffffff;">0.000 s</span>
+      <span id="vj-pr-badge" style="display: block; font-size: 0.75rem; color: #ffffff; margin-top: 2px;">PR: --</span>
+    </div>
+  </div>
+
+  <!-- Record Live or Upload Video Buttons + FPS Selector -->
+  <div class="form-group" style="display: flex; gap: 8px; margin-bottom: 12px;">
+    <label for="vj-camera-input" class="action-btn" style="flex: 1; text-align: center; padding: 10px 8px; background: #1b1b1e; border: 1px solid #ffffff; color: #ffffff; border-radius: 8px; cursor: pointer; font-size: 0.85rem; font-weight: 600;">
+      🎥 Record Live
+    </label>
+    <input type="file" id="vj-camera-input" accept="video/*" capture="environment" style="display: none;">
+
+    <label for="vj-video-input" class="action-btn" style="flex: 1; text-align: center; padding: 10px 8px; background: #0b0c10; border: 1px solid #ffffff44; color: #ffffff; border-radius: 8px; cursor: pointer; font-size: 0.85rem;">
+      📁 Upload Clip
+    </label>
+    <input type="file" id="vj-video-input" accept="video/*" style="display: none;">
+  </div>
+
+  <div class="form-group" style="margin-bottom: 14px;">
+    <label for="vj-fps-select" style="font-size: 0.8rem;">Camera Frame Rate (Step Increment)</label>
+    <select id="vj-fps-select" style="width: 100%; padding: 10px; border: 1px solid #ffffff33; background-color: #0b0c10; color: #ffffff; border-radius: 8px; font-size: 0.85rem;">
+      <option value="60" selected>60 fps (Recommended)</option>
+      <option value="30">30 fps (Standard)</option>
+      <option value="120">120 fps</option>
+      <option value="240">240 fps</option>
+    </select>
+  </div>
+
+  <!-- Video Player & Frame Scrubber -->
+  <div id="vj-player-wrapper" style="display: none; margin-bottom: 14px;">
+    <video id="vj-video" playsinline controls muted style="width: 100%; max-height: 280px; border-radius: 8px; background: #0b0c10; margin-bottom: 10px;"></video>
+
+    <!-- Frame-by-Frame Step Buttons -->
+    <div style="display: flex; gap: 8px; margin-bottom: 10px;">
+      <button type="button" id="vj-prev-frame" class="action-btn" style="flex: 1; padding: 8px; background: #1b1b1e; border: 1px solid #ffffff44; font-size: 0.85rem;">
+        ◀ -1 Frame
+      </button>
+      <button type="button" id="vj-next-frame" class="action-btn" style="flex: 1; padding: 8px; background: #1b1b1e; border: 1px solid #ffffff44; font-size: 0.85rem;">
+        +1 Frame ▶
+      </button>
+    </div>
+
+    <!-- Takeoff & Landing Capture Buttons -->
+    <div style="display: flex; gap: 8px; margin-bottom: 12px;">
+      <button type="button" id="vj-set-takeoff" class="action-btn" style="flex: 1; padding: 10px; background: #0b0c10; border: 1px solid #ffffff; color: #ffffff; font-size: 0.85rem;">
+        🛫 Takeoff (<span id="vj-takeoff-time">--</span>)
+      </button>
+      <button type="button" id="vj-set-landing" class="action-btn" style="flex: 1; padding: 10px; background: #0b0c10; border: 1px solid #ffffff; color: #ffffff; font-size: 0.85rem;">
+        🛬 Landing (<span id="vj-landing-time">--</span>)
+      </button>
+    </div>
+  </div>
+
+  <button type="button" id="vj-save-btn" class="action-btn">Log Vertical Jump</button>
+
+  <div id="vj-log-list" style="margin-top: 14px; max-height: 180px; overflow-y: auto;">
+    <!-- Saved jumps from localStorage appear here -->
+  </div>
+        </details>
+        <details id="booking-history-section" class="card">
+          <summary>My session history</summary>
+      <div style="display: flex; gap: 12px; margin-bottom: 12px;">
+        <div style="flex: 1; background: #0b0c10; padding: 10px; border-radius: 6px; border: 1px solid #ffffff11; text-align: center;">
+          <span style="font-size: 0.75rem; color: var(--text-muted); display: block; text-transform: uppercase;">Group Classes</span>
+          <span id="group-count" style="font-size: 1.2rem; font-weight: bold; color: #28a745;">0</span>
+        </div>
+        <div style="flex: 1; background: #0b0c10; padding: 10px; border-radius: 6px; border: 1px solid #ffffff11; text-align: center;">
+          <span style="font-size: 0.75rem; color: var(--text-muted); display: block; text-transform: uppercase;">Private Slots</span>
+          <span id="individual-count" style="font-size: 1.2rem; font-weight: bold; color: var(--accent-color);">0</span>
+        </div>
+      </div>
+
+      <div id="history-log-display" style="display: flex; flex-direction: column; gap: 8px; max-height: 200px; overflow-y: auto;">
+        <p class="empty-text" style="color: var(--text-muted); font-size: 0.9rem; text-align: center; padding: 10px 0;">No sessions recorded for this profile yet.</p>
+      </div>
+        </details>
+      </section>
+
+      <!-- EVERYTHING ELSE -->
+      <section id="tab-more" class="tab-page" hidden>
+        <h2>Everything else</h2>
+        <div class="profile-pass">
+          <button type="button" class="photo-btn" aria-label="Change my picture" onclick="openPhotoModal()" disabled><img class="member-photo" src="logo-192.png" alt=""><span class="photo-hint"><svg class="icon" viewBox="0 0 24 24" aria-hidden="true"><path d="M4 8h4l2-3h4l2 3h4v11H4z"/><circle cx="12" cy="13" r="3"/></svg></span></button>
+          <div>
+          <div id="display-name" class="profile-name">Loading Profile...</div>
+          <div class="profile-email">Active member</div>
+          </div>
+        </div>
+        <button type="button" id="open-dm-btn" class="menu-row" onclick="openDMModal()"><span id="dm-btn-text">Message my coach</span></button>
+        <button type="button" id="open-training-btn" class="menu-row" style="display: none;" onclick="openTrainingQueue()"><span>Session requests</span></button>
+        <button type="button" id="open-community-btn" class="menu-row" onclick="openCommunityModal()"><span>Community board</span><span id="comm-unread-badge" class="count" style="display: none;">0</span></button>
+        <button type="button" id="open-questionnaire-btn" class="menu-row" onclick="openQuestionnaire()" style="display: none;"><span>Questionnaire</span></button>
+        <button type="button" id="open-plans-btn" class="menu-row" onclick="openPlansModal()"><span>Plans by goal</span></button>
+        <button type="button" id="open-suggestion-btn" class="menu-row" onclick="openUpgradeModal('suggestion-modal')"><span>Suggestion box</span></button>
+        <button type="button" id="email-reminders-btn" class="menu-row" onclick="toggleEmailReminders()" style="display: none;"></button>
+        <button class="logout-btn" onclick="secureLogout()">Log out</button>
+        <div style="margin-top: 24px; padding-top: 16px; border-top: 1px solid var(--border-color); text-align: center;">
+        <a href="privacy.html" style="color: var(--text-muted); font-size: 0.8rem; text-decoration: underline; display: block; margin-bottom: 12px;">Privacy Policy</a>
+        <button id="delete-account-btn" onclick="deleteMemberAccount()" style="background: none; border: none; color: #777777; font-size: 0.78rem; text-decoration: underline; cursor: pointer;">Delete Account &amp; Data</button>
+      </div>
+      </section>
+
+      <nav id="tab-bar" aria-label="Main">
+        <button type="button" data-tab="today"><svg class="icon" viewBox="0 0 24 24" aria-hidden="true"><path d="M4 11l8-7 8 7v9h-5v-6H9v6H4z"/></svg>Today</button>
+        <button type="button" data-tab="book"><svg class="icon" viewBox="0 0 24 24" aria-hidden="true"><rect x="3" y="5" width="18" height="16" rx="2"/><path d="M3 10h18M8 3v4M16 3v4"/></svg>Book</button>
+        <button type="button" data-tab="train"><svg class="icon" viewBox="0 0 24 24" aria-hidden="true"><path d="M3 9v6M6 6v12M18 6v12M21 9v6M6 12h12"/></svg>Train</button>
+        <button type="button" data-tab="food"><svg class="icon" viewBox="0 0 24 24" aria-hidden="true"><path d="M12 8c-3-3-8-1-8 5 0 4 3 8 5 8 1 0 2-.7 3-.7s2 .7 3 .7c2 0 5-4 5-8 0-6-5-8-8-5zM12 8c0-3 1-5 3-5"/></svg>Food</button>
+        <button type="button" data-tab="progress"><svg class="icon" viewBox="0 0 24 24" aria-hidden="true"><path d="M7 4h10v5a5 5 0 0 1-10 0zM7 6H3c0 4 2 5 4 5M17 6h4c0 4-2 5-4 5M12 14v4M8 21h8"/></svg>Progress</button>
+      </nav>
+
+    </div> <!-- End Dashboard View -->
+
+  </div> <!-- End App Container -->
+
+      <!-- =========================================================================
+         🍏 UNIFIED POP-UP STREAMING MODAL WINDOW LAYOUTS
+         ========================================================================= -->
+
+    <!-- 1. WORKOUT ROUTINE STREAM MODAL LAYER -->
+    <div id="workout-modal" class="modal-overlay" style="display: none;">
+      <div class="modal-box">
+        <button onclick="closeWorkoutModal()" style="position: absolute; top: 12px; right: 16px; background: none; border: none; font-size: 1.5rem; color: var(--text-muted); cursor: pointer; font-weight: bold;">&times;</button>
+        <h2 style="margin-top: 0; margin-bottom: 8px; font-size: 1.3rem; border-bottom: 1px solid var(--border-color); padding-bottom: 12px;">Your Training Matrix</h2>
+        
+        <!-- DATA TARGET: Google Docs content will stream straight into here -->
+        <div id="workout-modal-display"></div>
+      </div>
+    </div>
+
+    <!-- 2. FITNESS ASSESSMENT STREAM MODAL LAYER -->
+    <div id="assessment-modal" class="modal-overlay" style="display: none;">
+      <div class="modal-box">
+        <button onclick="closeAssessmentModal()" style="position: absolute; top: 12px; right: 16px; background: none; border: none; font-size: 1.5rem; color: var(--text-muted); cursor: pointer; font-weight: bold;">&times;</button>
+        <h2 style="margin-top: 0; margin-bottom: 8px; font-size: 1.3rem; border-bottom: 1px solid var(--border-color); padding-bottom: 12px;">Biometric Assessment History</h2>
+        
+        <!-- DATA TARGET: Google Docs content will stream straight into here -->
+        <div id="assessment-modal-display"></div>
+      </div>
+    </div>
+
+    <!-- 3. NUTRITION BLUEPRINT STREAM MODAL LAYER -->
+    <div id="nutrition-modal" class="modal-overlay" style="display: none;">
+      <div class="modal-box">
+        <button onclick="closeNutritionModal()" style="position: absolute; top: 12px; right: 16px; background: none; border: none; font-size: 1.5rem; color: var(--text-muted); cursor: pointer; font-weight: bold;">&times;</button>
+        <h2 style="margin-top: 0; margin-bottom: 8px; font-size: 1.3rem; border-bottom: 1px solid var(--border-color); padding-bottom: 12px;">Nutrition Guidelines</h2>
+        
+        <!-- DATA TARGET: Google Docs content will stream straight into here -->
+        <div id="nutrition-modal-display"></div>
+      </div>
+    </div>
+<!-- TRAINING REQUESTS (coaches) -->
+<div id="training-modal" class="modal-overlay">
+  <div class="modal-box">
+    <button type="button" class="upgrade-close" aria-label="Close" onclick="closeUpgradeModal('training-modal')">&times;</button>
+    <h2>Session requests</h2>
+    <div id="training-queue"></div>
+  </div>
+</div>
+
+<!-- PROFILE PICTURE -->
+<div id="photo-modal" class="modal-overlay">
+  <div class="modal-box">
+    <button type="button" class="upgrade-close" aria-label="Close" onclick="closeUpgradeModal('photo-modal')">&times;</button>
+    <h2>My picture</h2>
+    <img class="member-photo photo-large" src="logo-192.png" alt="Your current picture">
+    <p class="upgrade-note">Only you see this in the app. It is saved with your gym account, so it follows you to a new phone.</p>
+    <label for="photo-input" class="action-btn photo-choose">Choose a picture</label>
+    <input type="file" id="photo-input" class="visually-hidden" accept="image/*">
+    <button type="button" id="photo-remove" class="small-btn">Remove my picture</button>
+    <p id="photo-status" class="upgrade-note" role="status"></p>
+  </div>
+</div>
+
+<!-- GOAL FORM -->
+<div id="goal-modal" class="modal-overlay">
+  <div class="modal-box">
+    <button type="button" class="upgrade-close" aria-label="Close" onclick="closeUpgradeModal('goal-modal')">&times;</button>
+    <h2>Set a Goal</h2>
+    <form id="goal-form">
+      <div class="form-group">
+        <label for="goal-title">What do you want to achieve?</label>
+        <input type="text" id="goal-title" maxlength="80" placeholder="e.g., Deadlift 225 lb" required>
+      </div>
+      <div class="form-group">
+        <label for="goal-type">Type of goal</label>
+        <select id="goal-type" class="upgrade-input"></select>
+      </div>
+      <p class="upgrade-note">Add numbers if you want a progress bar. Leave them blank if not.</p>
+      <div class="goal-numbers">
+        <div class="form-group"><label for="goal-start">Now</label><input type="number" step="any" id="goal-start" placeholder="185"></div>
+        <div class="form-group"><label for="goal-target">Target</label><input type="number" step="any" id="goal-target" placeholder="225"></div>
+        <div class="form-group"><label for="goal-unit">Unit</label><input type="text" id="goal-unit" maxlength="10" placeholder="lb"></div>
+      </div>
+      <div class="form-group">
+        <label for="goal-date">Finish by (optional)</label>
+        <input type="date" id="goal-date">
+      </div>
+      <p id="goal-error" class="upgrade-error"></p>
+      <button type="submit" class="action-btn">Save Goal</button>
+    </form>
+  </div>
+</div>
+
+<!-- QUESTIONNAIRE (questions come from the Questionnaire tab in the member sheet) -->
+<div id="questionnaire-modal" class="modal-overlay">
+  <div class="modal-box">
+    <button type="button" class="upgrade-close" aria-label="Close" onclick="closeUpgradeModal('questionnaire-modal')">&times;</button>
+    <h2>Questionnaire</h2>
+    <p class="upgrade-note">This helps your coach plan for you. Only your coaches see your answers, and you can change them any time.</p>
+    <form id="questionnaire-form">
+      <div id="questionnaire-questions"></div>
+      <p id="questionnaire-status" class="upgrade-note" role="status"></p>
+      <button type="submit" id="questionnaire-send" class="action-btn">Save Answers</button>
+    </form>
+  </div>
+</div>
+
+<!-- PLANS BY GOAL -->
+<div id="plans-modal" class="modal-overlay">
+  <div class="modal-box">
+    <button type="button" class="upgrade-close" aria-label="Close" onclick="closeUpgradeModal('plans-modal')">&times;</button>
+    <h2>Plans by Goal</h2>
+    <div class="form-group">
+      <label for="plan-select">I want to</label>
+      <select id="plan-select" class="upgrade-input"></select>
+    </div>
+    <div id="plan-display"></div>
+  </div>
+</div>
+
+<!-- SUGGESTION BOX -->
+<div id="suggestion-modal" class="modal-overlay">
+  <div class="modal-box">
+    <button type="button" class="upgrade-close" aria-label="Close" onclick="closeUpgradeModal('suggestion-modal')">&times;</button>
+    <h2>Suggestion Box</h2>
+    <p class="upgrade-note">Tell us what would make the gym or the app better. It goes to the coach inbox with your name on it.</p>
+    <form id="suggestion-form">
+      <textarea id="suggestion-text" class="upgrade-input" rows="5" maxlength="1000" aria-label="Your suggestion" required></textarea>
+      <p id="suggestion-status" class="upgrade-note" role="status"></p>
+      <button type="submit" id="suggestion-send" class="action-btn">Send Suggestion</button>
+    </form>
+  </div>
+</div>
+
+<!-- =========================================================================
+     COMMUNITY MESSAGE BOARD MODAL
+     ========================================================================= -->
+<div id="community-modal" class="modal" style="display: none; position: fixed; z-index: 1000; left: 0; top: 0; width: 100%; height: 100%; overflow: auto; background-color: rgba(11, 12, 16, 0.92);">
+  <div class="modal-content card" style="max-width: 600px; margin: 40px auto; padding: 24px; background-color: #1b1b1e; border: 1px solid #ffffff33; border-radius: 12px; position: relative;">
+    
+    <!-- Header -->
+    <div style="display: flex; justify-content: space-between; align-items: center; margin-bottom: 16px;">
+      <h2 style="margin: 0; color: #ffffff;">💬 Gym Community Board</h2>
+      <button onclick="closeCommunityModal()" style="background: none; border: none; color: var(--text-muted); font-size: 1.5rem; cursor: pointer;">&times;</button>
+    </div>
+
+    <!-- New Post Form -->
+    <form id="community-post-form" style="margin-bottom: 24px; padding-bottom: 20px; border-bottom: 1px solid #ffffff22;">
+      <div class="form-group" style="margin-bottom: 12px;">
+        <label for="community-category" style="display: block; margin-bottom: 6px; font-size: 0.85rem; color: var(--text-muted);">Category</label>
+        <select id="community-category" style="width: 100%; padding: 10px; border: 1px solid #ffffff33; background-color: #0b0c10; color: #ffffff; border-radius: 8px; font-size: 0.9rem;">
+          <option value="General">General Chat</option>
+          <option value="PR & Milestones">PR & Milestones 🏆</option>
+          <option value="Workout Tips">Workout Tips 💪</option>
+          <option value="Nutrition">Nutrition & Recipes 🥗</option>
+          <option value="Accountability">Accountability Check-In 🔥</option>
+        </select>
+      </div>
+
+      <div class="form-group" style="margin-bottom: 12px;">
+        <label for="community-message" style="display: block; margin-bottom: 6px; font-size: 0.85rem; color: var(--text-muted);">Share with the gym</label>
+        <textarea id="community-message" rows="3" placeholder="Post a win, ask a question, or encourage the crew..." required style="width: 100%; padding: 12px; border: 1px solid #ffffff33; background-color: #0b0c10; color: #ffffff; border-radius: 8px; box-sizing: border-box; font-size: 0.95rem; font-family: inherit; resize: vertical;"></textarea>
+      </div>
+
+      <button type="submit" id="submit-post-btn" class="action-btn" style="width: 100%; padding: 12px; font-weight: 600;">Post to Board</button>
+    </form>
+
+    <!-- Feed Header & Refresh -->
+    <div style="display: flex; justify-content: space-between; align-items: center; margin-bottom: 14px;">
+      <span style="font-size: 0.85rem; color: var(--text-muted); font-weight: 600;">RECENT POSTS</span>
+      <button type="button" onclick="loadCommunityPosts()" style="background: none; border: 1px solid #ffffff33; color: #ffffff; border-radius: 14px; padding: 4px 12px; font-size: 0.75rem; cursor: pointer;">↻ Refresh</button>
+    </div>
+
+    <!-- Posts Feed Container -->
+    <div id="community-posts-feed" style="display: flex; flex-direction: column; gap: 14px; max-height: 420px; overflow-y: auto; padding-right: 4px;">
+      <p style="text-align: center; color: var(--text-muted); font-size: 0.9rem;">Loading community posts...</p>
+    </div>
+
+  </div>
+</div>
+<!-- =========================================================================
+     COACH-TO-MEMBER DIRECT MESSAGING MODAL
+     ========================================================================= -->
+<div id="dm-modal" class="modal" style="display: none; position: fixed; z-index: 1000; left: 0; top: 0; width: 100%; height: 100%; overflow: auto; background-color: rgba(11, 12, 16, 0.92);">
+  <div class="modal-content card" style="max-width: 550px; margin: 40px auto; padding: 24px; background-color: #1b1b1e; border: 1px solid #ffffff33; border-radius: 12px; position: relative; display: flex; flex-direction: column; height: 78vh;">
+    
+    <!-- Header -->
+    <div style="display: flex; justify-content: space-between; align-items: center; margin-bottom: 14px; padding-bottom: 12px; border-bottom: 1px solid #ffffff22;">
+      <h2 id="dm-modal-title" style="margin: 0; color: #ffffff; font-size: 1.25rem;">📩 Direct Message: Coach</h2>
+      <button onclick="closeDMModal()" style="background: none; border: none; color: var(--text-muted); font-size: 1.5rem; cursor: pointer;">&times;</button>
+    </div>
+
+    <!-- Coach Member Selector (Visible only when Role === "Coach") -->
+    <div id="coach-recipient-bar" style="display: none; margin-bottom: 14px;">
+      <label for="dm-member-select" style="display: block; margin-bottom: 6px; font-size: 0.8rem; color: var(--text-muted);">Select Member Conversation</label>
+      <select id="dm-member-select" onchange="renderDMThread()" style="width: 100%; padding: 10px; border: 1px solid #ffffff33; background-color: #0b0c10; color: #ffffff; border-radius: 8px; font-size: 0.95rem;">
+        <option value="">Select a member...</option>
+      </select>
+    </div>
+
+    <!-- Chat Feed Container -->
+    <div id="dm-chat-feed" style="flex: 1; display: flex; flex-direction: column; gap: 10px; overflow-y: auto; padding: 10px; background-color: #0b0c10; border: 1px solid #ffffff22; border-radius: 8px; margin-bottom: 14px;">
+      <p style="text-align: center; color: var(--text-muted); font-size: 0.9rem;">Loading messages...</p>
+    </div>
+
+    <!-- Send Message Form -->
+    <form id="dm-form" onsubmit="handleSendDM(event)" style="display: flex; gap: 10px;">
+      <input type="text" id="dm-message-input" placeholder="Write a direct message..." required style="flex: 1; padding: 12px; border: 1px solid #ffffff33; background-color: #0b0c10; color: #ffffff; border-radius: 8px; font-size: 0.95rem;">
+      <button type="submit" id="dm-send-btn" class="action-btn" style="width: auto; padding: 12px 20px; font-weight: 600;">Send</button>
+    </form>
+  </div>
+</div>
+
+<!-- 3. Barcode Scanner Modal (Compact & Scrollable on Mobile) -->
+<div id="barcode-scanner-modal" class="modal" style="display: none; position: fixed; inset: 0; background: rgba(11, 12, 16, 0.92); z-index: 1000; padding: 12px; overflow-y: auto;">
+  <div class="modal-content" style="background: #1b1b1e; border: 1px solid #ffffff; border-radius: 12px; max-width: 420px; margin: 16px auto; padding: 16px; color: #ffffff;">
+    <div style="display: flex; justify-content: space-between; align-items: center; margin-bottom: 10px;">
+      <h3 style="margin: 0; color: #ffffff; font-size: 1.1rem;">Scan Food Barcode</h3>
+      <button type="button" id="close-scanner-btn" style="background: transparent; border: none; color: #ffffff; font-size: 1.5rem; cursor: pointer; line-height: 1;">&times;</button>
+    </div>
+
+    <!-- Camera viewport constrained to 210px tall so buttons stay visible -->
+    <div id="barcode-reader" style="width: 100%; height: 210px; max-height: 210px; border-radius: 8px; overflow: hidden; background: #0b0c10; position: relative;"></div>
+
+    <!-- Camera viewport rendered by html5-qrcode -->
+    <div id="barcode-reader" style="width: 100%; border-radius: 8px; overflow: hidden; background: #0b0c10;"></div>
+
+    <!-- Status feedback for user -->
+    <p id="scanner-status" style="margin-top: 12px; font-size: 0.9rem; color: #c5c6c7; text-align: center;">
+          <!-- Native iPhone Camera Photo Fallback (Best for 1D UPC/EAN Barcodes) -->
+    <div style="margin-top: 12px; text-align: center;">
+      <label for="barcode-photo-input" class="action-btn" style="display: inline-block; width: 100%; padding: 10px 14px; background: #1b1b1e; border: 1px solid #ffffff; color: #ffffff; border-radius: 8px; cursor: pointer; font-weight: 600; box-sizing: border-box;">
+        📸 Snap Photo of Barcode (iPhone)
+      </label>
+      <input type="file" id="barcode-photo-input" accept="image/*" capture="environment" style="display: none;">
+    </div>
+
+      Point your camera at a UPC or EAN barcode.
+    </p>
+    <!-- Manual Barcode Fallback -->
+    <div style="display: flex; gap: 8px; margin-top: 12px;">
+      <input type="text" id="manual-barcode-input" inputmode="numeric" placeholder="Or type barcode number..." style="flex: 1; padding: 10px; border-radius: 6px; border: 1px solid #ffffff33; background: #0b0c10; color: #ffffff;">
+      <button type="button" id="manual-barcode-btn" class="action-btn" style="width: auto; padding: 10px 14px; background: #ffffff; color: #0b0c10; font-weight: bold;">Lookup</button>
+    </div>
+  </div>
+</div>
+
+
+
+<!-- 🔑 THE CRITICAL HOOKS THAT TELL THE BROWSER TO CLOSE SECURELY -->
+<div id="toast" role="status"></div>
+
+<!-- Every release gets its own folder. Keep the older files for a while: a phone can hold on to
+     an old page after an update, and an old page breaks with newer scripts. -->
+<script src="v28/app.js"></script>
+<script src="v28/plans.js"></script>
+<script src="v28/training.js"></script>
+<script src="v28/upgrades.js"></script>
+<script src="v28/layout.js"></script>
+</body>
+</html>
+
