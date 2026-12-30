@@ -339,7 +339,7 @@
   .goal-numbers { display: grid; grid-template-columns: repeat(3, 1fr); gap: 8px; }
   .member-alert { display: flex; width: 100%; align-items: center; gap: 10px; text-align: left; background: #1b1b1e; border: 1px solid #ffffff; color: #ffffff; border-radius: 10px; padding: 12px 14px; margin-bottom: 10px; font: inherit; font-size: 0.9rem; cursor: pointer; }
   </style>
-  <link rel="stylesheet" href="v29/layout.css">
+  <link rel="stylesheet" href="v30/layout.css">
 </head>
 <body>
 
@@ -430,6 +430,13 @@
         <div id="member-alerts" aria-live="polite"></div>
         <div id="today-days" class="day-strip"></div>
         <div id="today-hero" class="hero"></div>
+        <button type="button" class="today-row" id="today-board" style="display: none;">
+          <span class="today-icon"><svg class="icon" viewBox="0 0 24 24" aria-hidden="true"><path d="M4 21v-8h5v8M9 21V4h6v17M15 21V9h5v12M2 21h20"/></svg></span>
+          <span class="today-text">
+            <span class="today-line"><strong id="today-board-title">Leaderboard</strong><span id="today-board-note"></span></span>
+            <span class="progress-track"><span id="today-board-bar" class="progress-fill"></span></span>
+          </span>
+        </button>
         <button type="button" class="today-row" id="today-workout">
           <span class="today-icon"><svg class="icon" viewBox="0 0 24 24" aria-hidden="true"><path d="M3 9v6M6 6v12M18 6v12M21 9v6M6 12h12"/></svg></span>
           <span class="today-text">
@@ -562,6 +569,25 @@
       <!-- PROGRESS: points, badges, goals, jump test and history -->
       <section id="tab-progress" class="tab-page" hidden>
         <h2>Progress</h2>
+        <!-- LEADERBOARD (filled by leaderboard.js, hidden until the Google script answers) -->
+        <div id="board-card" class="card" style="display: none;">
+          <h3 id="board-title">Leaderboard</h3>
+          <form id="board-join">
+            <p class="board-about">See how your points this month compare with other members. They will see the name you pick and your points, not your food log or goals.</p>
+            <label class="board-pick"><input type="radio" name="board-name" value="name" checked><span>Show me as <span id="board-suggested"></span></span></label>
+            <label class="board-pick"><input type="radio" name="board-name" value="nickname"><span>Use a nickname</span></label>
+            <input type="text" id="board-nickname" class="upgrade-input" maxlength="20" placeholder="Your nickname" aria-label="Your nickname" autocomplete="off" hidden>
+            <button type="submit" class="action-btn">Join</button>
+            <button type="button" id="board-later" class="link-btn">Not now</button>
+          </form>
+          <div id="board-view">
+            <p id="board-note" class="upgrade-note"></p>
+            <ol id="board-rows"></ol>
+            <p id="board-rules" class="upgrade-note"></p>
+            <button type="button" id="board-leave" class="link-btn">Leave the leaderboard</button>
+          </div>
+          <p id="board-status" class="upgrade-note" role="status"></p>
+        </div>
         <div id="progress-section" class="card">
           <div class="progress-summary">
             <div id="progress-level" class="big-number">Level 1</div>
@@ -960,12 +986,13 @@
 
 <!-- Every release gets its own folder. Keep the older files for a while: a phone can hold on to
      an old page after an update, and an old page breaks with newer scripts. -->
-<script src="v29/safety.js"></script>
-<script src="v29/app.js"></script>
-<script src="v29/plans.js"></script>
-<script src="v29/training.js"></script>
-<script src="v29/upgrades.js"></script>
-<script src="v29/layout.js"></script>
+<script src="v30/safety.js"></script>
+<script src="v30/app.js"></script>
+<script src="v30/plans.js"></script>
+<script src="v30/training.js"></script>
+<script src="v30/upgrades.js"></script>
+<script src="v30/leaderboard.js"></script>
+<script src="v30/layout.js"></script>
 
 <script>
   if ('serviceWorker' in navigator) {
