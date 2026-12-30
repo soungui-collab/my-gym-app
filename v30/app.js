@@ -687,7 +687,7 @@ function logMeal(meal) {
     protein: meal.protein,
     carbs: meal.carbs,
     fats: meal.fats
-  });
+  }).then(updateBoardPoints);
 }
 
 function resetNutritionTracker() {
@@ -701,7 +701,7 @@ function resetNutritionTracker() {
 // 9. BACKGROUND GOOGLE SHEETS SYNC HELPER
 // =========================================================================
 function syncDataToGoogleSheets(payload) {
-  callScript(payload)
+  return callScript(payload)
   .then(data => console.log(`Synced ${payload.action} to Google Sheets:`, data))
   .catch(err => console.warn(`Handled redirect during ${payload.action} sync:`, err));
 }

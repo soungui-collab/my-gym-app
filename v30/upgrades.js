@@ -90,7 +90,7 @@ function pushProgress() {
     action: "saveProgress",
     goals: readList(memberKey("goals")),
     badges: readList(memberKey("badges"))
-  }).catch(err => console.warn("Progress will be saved next time the app opens:", err));
+  }).then(updateBoardPoints).catch(err => console.warn("Progress will be saved next time the app opens:", err));
 }
 
 // Keeps the newest version of each goal, and every badge from either place

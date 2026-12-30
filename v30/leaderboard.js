@@ -45,6 +45,11 @@ async function syncLeaderboard() {
   }
 }
 
+// After something that can earn points was saved, so the new points show right away
+function updateBoardPoints() {
+  if (board?.joined) syncLeaderboard();
+}
+
 function refreshLeaderboard() {
   if (isLoggedIn() && !boardBusy && Date.now() - boardLoadedAt > BOARD_STALE_MS) syncLeaderboard();
 }
