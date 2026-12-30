@@ -339,7 +339,7 @@
   .goal-numbers { display: grid; grid-template-columns: repeat(3, 1fr); gap: 8px; }
   .member-alert { display: flex; width: 100%; align-items: center; gap: 10px; text-align: left; background: #1b1b1e; border: 1px solid #ffffff; color: #ffffff; border-radius: 10px; padding: 12px 14px; margin-bottom: 10px; font: inherit; font-size: 0.9rem; cursor: pointer; }
   </style>
-  <link rel="stylesheet" href="v28/layout.css">
+  <link rel="stylesheet" href="v30/layout.css">
 </head>
 <body>
 
@@ -430,6 +430,13 @@
         <div id="member-alerts" aria-live="polite"></div>
         <div id="today-days" class="day-strip"></div>
         <div id="today-hero" class="hero"></div>
+        <button type="button" class="today-row" id="today-board" style="display: none;">
+          <span class="today-icon"><svg class="icon" viewBox="0 0 24 24" aria-hidden="true"><path d="M4 21v-8h5v8M9 21V4h6v17M15 21V9h5v12M2 21h20"/></svg></span>
+          <span class="today-text">
+            <span class="today-line"><strong id="today-board-title">Leaderboard</strong><span id="today-board-note"></span></span>
+            <span class="progress-track"><span id="today-board-bar" class="progress-fill"></span></span>
+          </span>
+        </button>
         <button type="button" class="today-row" id="today-workout">
           <span class="today-icon"><svg class="icon" viewBox="0 0 24 24" aria-hidden="true"><path d="M3 9v6M6 6v12M18 6v12M21 9v6M6 12h12"/></svg></span>
           <span class="today-text">
@@ -562,6 +569,25 @@
       <!-- PROGRESS: points, badges, goals, jump test and history -->
       <section id="tab-progress" class="tab-page" hidden>
         <h2>Progress</h2>
+        <!-- LEADERBOARD (filled by leaderboard.js, hidden until the Google script answers) -->
+        <div id="board-card" class="card" style="display: none;">
+          <h3 id="board-title">Leaderboard</h3>
+          <form id="board-join">
+            <p class="board-about">See how your points this month compare with other members. They will see the name you pick and your points, not your food log or goals.</p>
+            <label class="board-pick"><input type="radio" name="board-name" value="name" checked><span>Show me as <span id="board-suggested"></span></span></label>
+            <label class="board-pick"><input type="radio" name="board-name" value="nickname"><span>Use a nickname</span></label>
+            <input type="text" id="board-nickname" class="upgrade-input" maxlength="20" placeholder="Your nickname" aria-label="Your nickname" autocomplete="off" hidden>
+            <button type="submit" class="action-btn">Join</button>
+            <button type="button" id="board-later" class="link-btn">Not now</button>
+          </form>
+          <div id="board-view">
+            <p id="board-note" class="upgrade-note"></p>
+            <ol id="board-rows"></ol>
+            <p id="board-rules" class="upgrade-note"></p>
+            <button type="button" id="board-leave" class="link-btn">Leave the leaderboard</button>
+          </div>
+          <p id="board-status" class="upgrade-note" role="status"></p>
+        </div>
         <div id="progress-section" class="card">
           <div class="progress-summary">
             <div id="progress-level" class="big-number">Level 1</div>
@@ -864,6 +890,7 @@
       </div>
 
       <button type="submit" id="submit-post-btn" class="action-btn" style="width: 100%; padding: 12px; font-weight: 600;">Post to Board</button>
+      <p class="upgrade-note">By posting you agree to the <a href="rules.html" style="color: #ffffff;">community rules</a>.</p>
     </form>
 
     <!-- Feed Header & Refresh -->
@@ -871,6 +898,9 @@
       <span style="font-size: 0.85rem; color: var(--text-muted); font-weight: 600;">RECENT POSTS</span>
       <button type="button" onclick="loadCommunityPosts()" style="background: none; border: 1px solid #ffffff33; color: #ffffff; border-radius: 14px; padding: 4px 12px; font-size: 0.75rem; cursor: pointer;">↻ Refresh</button>
     </div>
+
+    <!-- People this member has blocked (filled by safety.js) -->
+    <div id="blocked-list"></div>
 
     <!-- Posts Feed Container -->
     <div id="community-posts-feed" style="display: flex; flex-direction: column; gap: 14px; max-height: 420px; overflow-y: auto; padding-right: 4px;">
@@ -903,6 +933,9 @@
     <div id="dm-chat-feed" style="flex: 1; display: flex; flex-direction: column; gap: 10px; overflow-y: auto; padding: 10px; background-color: #0b0c10; border: 1px solid #ffffff22; border-radius: 8px; margin-bottom: 14px;">
       <p style="text-align: center; color: var(--text-muted); font-size: 0.9rem;">Loading messages...</p>
     </div>
+
+    <!-- Report and block (filled by safety.js) -->
+    <div id="dm-safety" style="margin-bottom: 10px; text-align: right;"></div>
 
     <!-- Send Message Form -->
     <form id="dm-form" onsubmit="handleSendDM(event)" style="display: flex; gap: 10px;">
@@ -953,11 +986,13 @@
 
 <!-- Every release gets its own folder. Keep the older files for a while: a phone can hold on to
      an old page after an update, and an old page breaks with newer scripts. -->
-<script src="v28/app.js"></script>
-<script src="v28/plans.js"></script>
-<script src="v28/training.js"></script>
-<script src="v28/upgrades.js"></script>
-<script src="v28/layout.js"></script>
+<script src="v30/safety.js"></script>
+<script src="v30/app.js"></script>
+<script src="v30/plans.js"></script>
+<script src="v30/training.js"></script>
+<script src="v30/upgrades.js"></script>
+<script src="v30/leaderboard.js"></script>
+<script src="v30/layout.js"></script>
 
 <script>
   if ('serviceWorker' in navigator) {
