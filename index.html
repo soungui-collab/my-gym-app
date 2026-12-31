@@ -339,7 +339,7 @@
   .goal-numbers { display: grid; grid-template-columns: repeat(3, 1fr); gap: 8px; }
   .member-alert { display: flex; width: 100%; align-items: center; gap: 10px; text-align: left; background: #1b1b1e; border: 1px solid #ffffff; color: #ffffff; border-radius: 10px; padding: 12px 14px; margin-bottom: 10px; font: inherit; font-size: 0.9rem; cursor: pointer; }
   </style>
-  <link rel="stylesheet" href="v30/layout.css">
+  <link rel="stylesheet" href="v31/layout.css">
 </head>
 <body>
 
@@ -428,6 +428,11 @@
 </div>
         <!-- New messages, posts, badges and upcoming bookings (filled by upgrades.js) -->
         <div id="member-alerts" aria-live="polite"></div>
+        <!-- Only for members with door access (filled by door.js) -->
+        <div id="door-card" class="card" style="display: none;">
+          <button type="button" id="door-btn" class="action-btn">Unlock the gym door</button>
+          <p id="door-note" class="muted" aria-live="polite"></p>
+        </div>
         <div id="today-days" class="day-strip"></div>
         <div id="today-hero" class="hero"></div>
         <button type="button" class="today-row" id="today-board" style="display: none;">
@@ -986,13 +991,14 @@
 
 <!-- Every release gets its own folder. Keep the older files for a while: a phone can hold on to
      an old page after an update, and an old page breaks with newer scripts. -->
-<script src="v30/safety.js"></script>
-<script src="v30/app.js"></script>
-<script src="v30/plans.js"></script>
-<script src="v30/training.js"></script>
-<script src="v30/upgrades.js"></script>
-<script src="v30/leaderboard.js"></script>
-<script src="v30/layout.js"></script>
+<script src="v31/safety.js"></script>
+<script src="v31/app.js"></script>
+<script src="v31/plans.js"></script>
+<script src="v31/training.js"></script>
+<script src="v31/upgrades.js"></script>
+<script src="v31/leaderboard.js"></script>
+<script src="v31/door.js"></script>
+<script src="v31/layout.js"></script>
 
 <script>
   if ('serviceWorker' in navigator) {
