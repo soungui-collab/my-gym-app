@@ -58,7 +58,9 @@ function readPlace() {
 }
 
 async function openGymDoor() {
-  if (doorBusy || !confirm("Are you at the gym door? It will unlock for a few seconds.")) return;
+  if (doorBusy || !confirm(door.anywhere
+    ? "Unlock the gym door now, even if you're not there? Anyone outside can walk in while it's unlocked. It locks again after a few seconds."
+    : "Are you at the gym door? It will unlock for a few seconds.")) return;
   doorBusy = true;
   doorNote = "";
   renderDoor();
