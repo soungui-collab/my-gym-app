@@ -45,13 +45,38 @@ function showDoorNote(text) {
   doorNoteTimer = setTimeout(() => { doorNote = ""; renderDoor(); }, DOOR_NOTE_MS);
 }
 
+// The script checks that the phone is at the gym. The place is read only on a tap, and never kept.
+function readPlace() {
+  return new Promise((resolve, reject) => {
+    if (!navigator.geolocation) return reject({ code: 2 });
+    navigator.geolocation.getCurrentPosition(
+      ({ coords }) => resolve({ lat: coords.latitude, lng: coords.longitude, accuracy: coords.accuracy }),
+      reject,
+      { enableHighAccuracy: true, timeout: 12000, maximumAge: 20000 }
+    );
+  });
+}
+
 async function openGymDoor() {
   if (doorBusy || !confirm("Are you at the gym door? It will unlock for a few seconds.")) return;
   doorBusy = true;
   doorNote = "";
   renderDoor();
+  let place = null;
+  if (door.nearby) {
+    try {
+      place = await readPlace();
+    } catch (err) {
+      showDoorNote(err.code === 1
+        ? "The door only opens at the gym, so the app needs your location. Allow it for this app in your phone's settings, then tap again."
+        : "Your phone couldn't find where you are. Check that location is on, then tap again.");
+      doorBusy = false;
+      renderDoor();
+      return;
+    }
+  }
   try {
-    const result = await callScript({ action: "unlockDoor" });
+    const result = await callScript({ action: "unlockDoor", place });
     if (result.status !== "success") {
       showDoorNote(result.message);
       syncDoor(); // Door access may have been turned off
